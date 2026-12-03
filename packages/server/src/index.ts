@@ -12,13 +12,16 @@ import { LayeredCsvStorage } from './storage';
  *   DATA_DIR      shared, committed CSVs (default <repo>/data)
  *   WORK_DIR      your git-ignored working copy (default <DATA_DIR>/local)
  *   ALLOW_ORIGIN  CORS origin, default *
+ *   OVERLAY_DIR   optional folder whose CSVs replace the same files in DATA_DIR
+ *                 (the live showcase uses data/showcase)
  */
 const port = Number(process.env.PORT ?? 8787);
 const dataDir = resolve(process.env.DATA_DIR ?? fileURLToPath(new URL('../../../data', import.meta.url)));
 const workDir = resolve(process.env.WORK_DIR ?? resolve(dataDir, 'local'));
 const show = (p: string) => relative(process.cwd(), p) || '.';
 
-const storage = new LayeredCsvStorage(dataDir, workDir);
+const overlayDir = process.env.OVERLAY_DIR ? resolve(process.env.OVERLAY_DIR) : undefined;
+const storage = new LayeredCsvStorage(dataDir, workDir, overlayDir);
 const service = new FamilyShieldService(storage);
 
 // Fail fast with a readable message if a CSV was edited into a broken state.
@@ -27,6 +30,7 @@ try {
   console.log(`FamilyShield backend · ${people.length} people`);
   console.log(`  shared data (committed):    ${show(dataDir)}`);
   console.log(`  your working copy (ignored): ${show(workDir)}`);
+  if (overlayDir) console.log(`  overlay (replaces shared):   ${show(overlayDir)}`);
 } catch (e) {
   console.error(`Could not read the data files:\n  ${(e as Error).message}`);
   process.exit(1);

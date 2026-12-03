@@ -1,0 +1,23 @@
+key,value,description
+fee_rate_percent,5,One-time service fee the borrower pays; added to what they repay
+min_request,500,Smallest request in dollars
+max_request,5000,Largest request in dollars
+request_step,250,How far the − and + buttons move the amount in dollars; borrowers can also type any whole-dollar amount between min_request and max_request
+min_term_months,3,Shortest repayment term a borrower can choose
+max_term_months,24,Longest repayment term a borrower can choose
+terms_months,6|10|12,Suggested terms shown as one-tap choices (separate with |); each must be between min_term_months and max_term_months. Borrowers can also pick any other term in that range
+default_request,1500,Amount the request screen starts at in dollars (between min_request and max_request)
+default_term_months,10,Term the request screen starts at (between min_term_months and max_term_months)
+lender_offer_amounts,250|500|1000,Quick-pick offer amounts a lender sees in dollars (separate with |); only those up to the request show
+max_pauses,1,How many one-month pauses a borrower can ask for per loan
+restructure_options,term|monthly,How a borrower can change the plan of an active loan (separate with |): term = a different number of remaining payments; monthly = a target monthly payment. Blank turns restructuring off
+max_restructures,1,How many times a loan's plan can be changed (counting approved changes only); 0 turns restructuring off
+restructure_max_extra_months,6,How many payments a new plan can add to those left
+restructure_min_payment,25,Smallest monthly payment a new plan can have in dollars
+points_per_helper,100,Family points for each relative who funds the loan
+points_per_on_time_payment,80,Family points for each payment made on or before its due date
+points_on_full_repayment,200,Bonus family points when the loan is fully repaid
+overdue_grace_days,3,Days after a due date before an unpaid payment counts as overdue; until they catch up the borrower can't offer to lend
+signup,yes,Showcase: people sign up on their own phones with a phone number and a nickname
+signup_opening_balance,50000,Showcase: opening balance in dollars of everyone who signs up
+circle_registered_only,yes,Showcase: a circle can only include phone numbers that have signed up

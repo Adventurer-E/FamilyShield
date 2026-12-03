@@ -38,8 +38,8 @@ import type {
   Profile,
 } from '@familyshield/core';
 import { emptyActivity, readDatabase, writeActivity } from './database';
-import type { CsvFiles, Database } from './database';
-import { formatPhone, parseContact } from './contact';
+import type { CsvFiles, Database, PersonRow } from './database';
+import { formatPhone, normalizePhone, parseContact } from './contact';
 import type { Contact } from './contact';
 
 /**
@@ -486,6 +486,59 @@ export class FamilyShieldService {
     return redactForLender(this.mutate(loanId, (l) => respondToRestructure(l, userId, approve, this.iso()), this.asLender(userId)), userId);
   }
 
+  // ------------------------------------------------------------ sign-up (showcase)
+  //
+  // When settings.csv turns `signup` on, people create their own account with a
+  // phone number and a nickname, and log back in with the phone number alone.
+  // No verification: a phone number can only be used once, and that is all.
+
+  private signupEnabled(db: Database) {
+    if (!db.showcase.signup) throw new FamilyShieldError('FORBIDDEN', 'Sign-up isn’t open here.');
+  }
+
+  private signupPhone(phoneText: unknown): string {
+    if (typeof phoneText !== 'string' || !phoneText.trim()) throw new FamilyShieldError('INVALID_INPUT', 'Enter your phone number.');
+    const phone = normalizePhone(phoneText);
+    if (!phone) throw new FamilyShieldError('INVALID_INPUT', 'That doesn’t look like a US phone number. Try (607) 555-0102.');
+    return phone;
+  }
+
+  /** Create an account for a phone number nobody has used yet. */
+  register(phoneText: unknown, nicknameText: unknown): SignedIn {
+    const db = this.open();
+    this.signupEnabled(db);
+    const phone = this.signupPhone(phoneText);
+    if (typeof nicknameText !== 'string') throw new FamilyShieldError('INVALID_INPUT', 'Enter a nickname.');
+    const nickname = nicknameText.replace(/\s+/g, ' ').trim();
+    if (!nickname) throw new FamilyShieldError('INVALID_INPUT', 'Enter a nickname.');
+    if (nickname.length > MAX_NICKNAME) throw new FamilyShieldError('INVALID_INPUT', `Keep your nickname to ${MAX_NICKNAME} characters or fewer.`);
+    if (db.people.some((p) => p.phone === phone)) {
+      throw new FamilyShieldError('INVALID_STATE', 'This phone number is already registered. Log in instead.');
+    }
+    const person: PersonRow = {
+      id: this.id('p'),
+      firstName: nickname,
+      lastName: '',
+      accountLabel: `Everyday Checking ••${phone.slice(-4)}`,
+      openingBalance: db.showcase.signupOpeningBalance,
+      phone,
+      registeredAt: this.iso(),
+    };
+    db.people.push(person);
+    this.storage.write(writeActivity(db));
+    return { id: person.id, nickname, phone };
+  }
+
+  /** Log back in with the phone number an account was created with. */
+  login(phoneText: unknown): SignedIn {
+    const db = this.open();
+    this.signupEnabled(db);
+    const phone = this.signupPhone(phoneText);
+    const person = db.people.find((p) => p.phone === phone);
+    if (!person) throw new FamilyShieldError('NOT_FOUND', 'No account uses this phone number yet. Sign up first.');
+    return { id: person.id, nickname: person.firstName, phone };
+  }
+
   // ------------------------------------------------------------ trusted circle
   //
   // Each person manages their own circle (circles.csv). Every call returns the
@@ -555,6 +608,9 @@ export class FamilyShieldService {
     }
     const nickname = this.cleanNickname(opts.nickname);
     let person = db.people.find((p) => (contact.kind === 'email' ? p.email : p.phone) === contact.value);
+    if (!person && db.showcase.circleRegisteredOnly) {
+      throw new FamilyShieldError('NOT_FOUND', 'Nobody has signed up with that number yet. Ask them to join FamilyShield first.');
+    }
     if (!person) {
       const { firstName, lastName } = this.cleanName(opts.name, contact);
       person = {
@@ -618,6 +674,14 @@ export class FamilyShieldService {
     this.storage.write(writeActivity(db));
     return this.circleOf(db, userId);
   }
+}
+
+/** Who is signed in after sign-up or log-in. */
+export interface SignedIn {
+  id: string;
+  nickname: string;
+  /** 10 digits. */
+  phone: string;
 }
 
 /** Longest nickname a person can give a circle member. */

@@ -23,10 +23,17 @@ import type { CsvFiles, CsvStorage } from '@familyshield/service';
 export class LayeredCsvStorage implements CsvStorage {
   readonly seedDir: string;
   readonly workDir: string;
+  /**
+   * Optional folder (e.g. data/showcase/) whose CSV files take the place of the
+   * same-named files in seedDir: setup tables and starting state alike. Used
+   * by the live showcase server; unset everywhere else.
+   */
+  readonly overlayDir: string | undefined;
 
-  constructor(seedDir: string, workDir: string) {
+  constructor(seedDir: string, workDir: string, overlayDir?: string) {
     this.seedDir = seedDir;
     this.workDir = workDir;
+    this.overlayDir = overlayDir;
     if (!existsSync(workDir)) mkdirSync(workDir, { recursive: true });
     for (const f of ACTIVITY_FILES) if (!existsSync(join(workDir, f))) this.copyFromSeed(f);
     if (!existsSync(this.markerPath)) this.writeMarker();
@@ -37,8 +44,13 @@ export class LayeredCsvStorage implements CsvStorage {
     return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
   }
 
+  /** The folder a shared file comes from: the overlay if it has the file, else data/. */
+  private seedDirFor(name: string): string {
+    return this.overlayDir && existsSync(join(this.overlayDir, name)) ? this.overlayDir : this.seedDir;
+  }
+
   private copyFromSeed(name: string): void {
-    const seed = join(this.seedDir, name);
+    const seed = join(this.seedDirFor(name), name);
     if (existsSync(seed)) copyFileSync(seed, join(this.workDir, name));
     else writeFileSync(join(this.workDir, name), emptyActivity()[name] ?? '', 'utf8');
   }
@@ -46,11 +58,11 @@ export class LayeredCsvStorage implements CsvStorage {
   read(): CsvFiles {
     const files: CsvFiles = {};
     for (const f of SETUP_FILES) {
-      const text = this.readIfExists(this.seedDir, f);
+      const text = this.readIfExists(this.seedDirFor(f), f);
       if (text !== undefined) files[f] = text;
     }
     for (const f of ACTIVITY_FILES) {
-      const text = this.readIfExists(this.workDir, f) ?? this.readIfExists(this.seedDir, f);
+      const text = this.readIfExists(this.workDir, f) ?? this.readIfExists(this.seedDirFor(f), f);
       if (text !== undefined) files[f] = text;
     }
     return files;
@@ -82,7 +94,7 @@ export class LayeredCsvStorage implements CsvStorage {
   /** A fingerprint of the shared activity files in data/. */
   seedVersion(): string {
     const hash = createHash('sha256');
-    for (const f of [...ACTIVITY_FILES].sort()) hash.update(f).update(this.readIfExists(this.seedDir, f) ?? '');
+    for (const f of [...ACTIVITY_FILES].sort()) hash.update(f).update(this.readIfExists(this.seedDirFor(f), f) ?? '');
     return hash.digest('hex').slice(0, 16);
   }
 

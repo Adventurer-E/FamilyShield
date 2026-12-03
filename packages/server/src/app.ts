@@ -76,6 +76,10 @@ export function createApp(service: FamilyShieldService, options: { allowOrigin?:
   route('GET', '/v1/me/incoming', (c) => service.incoming(c.user()));
   route('GET', '/v1/me/eligibility', (c) => service.eligibility(c.user()));
 
+  // ---- showcase sign-up (only when settings.csv turns `signup` on); no token needed
+  route('POST', '/v1/auth/register', (c) => service.register(c.body.phone, c.body.nickname));
+  route('POST', '/v1/auth/login', (c) => service.login(c.body.phone));
+
   // ---- trusted circle (the caller's own)
   const nickname = (v: unknown) => (v === undefined || v === null ? undefined : str(v, 'nickname'));
   route('GET', '/v1/me/circle', (c) => service.circle(c.user()));

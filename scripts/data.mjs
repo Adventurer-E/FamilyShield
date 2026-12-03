@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const ACTIVITY = [
   'circles.csv',
   'new_people.csv',
+  'registered_people.csv',
   'loans.csv',
   'offers.csv',
   'agreements.csv',

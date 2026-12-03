@@ -49,7 +49,24 @@ export interface PersonRow {
    */
   createdBy?: string;
   createdAt?: string;
+  /** Set for people who signed up themselves with a phone number (registered_people.csv). */
+  registeredAt?: string;
 }
+
+/**
+ * Settings for a live showcase, where people sign up on their own phones.
+ * All off by default, so the normal mockup behaves exactly as before.
+ */
+export interface ShowcaseSettings {
+  /** People can sign up with a phone number and a nickname, and log in with the phone number. */
+  signup: boolean;
+  /** Opening balance of people who sign up themselves. */
+  signupOpeningBalance: Cents;
+  /** A circle can only include people who have an account; adding an unknown number is refused. */
+  circleRegisteredOnly: boolean;
+}
+
+export const DEFAULT_SHOWCASE: ShowcaseSettings = { signup: false, signupOpeningBalance: 0, circleRegisteredOnly: false };
 
 export interface CircleRow {
   ownerId: string;
@@ -91,6 +108,7 @@ export interface ExampleTransaction {
 
 export interface Database {
   rules: Rules;
+  showcase: ShowcaseSettings;
   people: PersonRow[];
   circles: CircleRow[];
   reasons: ReasonOption[];
@@ -122,6 +140,8 @@ export const ACTIVITY_TABLES = {
   'circles.csv': ['owner_id', 'member_id', 'nickname'],
   // Accounts created when someone adds an email or phone that nobody in people.csv has.
   'new_people.csv': ['id', 'first_name', 'last_name', 'email', 'phone', 'created_by', 'created_at'],
+  // People who signed up themselves (showcase sign-up): a nickname and the phone number they log in with.
+  'registered_people.csv': ['id', 'nickname', 'phone', 'registered_at'],
   'loans.csv': ['id', 'borrower_id', 'reason', 'reason_label', 'purpose', 'amount', 'months', 'status', 'created_at', 'funded_at', 'repaid_at', 'points', 'pauses_used', 'restructures_used'],
   'offers.csv': ['loan_id', 'member_id', 'status', 'amount', 'accepted', 'taken', 'note', 'responded_at'],
   'agreements.csv': ['loan_id', 'lender_id', 'principal', 'interest_rate_percent', 'fee', 'total', 'borrower_signed_at', 'lender_signed_at'],
@@ -211,8 +231,9 @@ const fmtBool = (b: boolean) => (b ? 'yes' : 'no');
 
 // ---------------------------------------------------------------- setup tables
 
-function readRules(files: CsvFiles): Rules {
+function readRules(files: CsvFiles): { rules: Rules; showcase: ShowcaseSettings } {
   const rules: Rules = structuredClone(DEFAULT_RULES);
+  const showcase: ShowcaseSettings = { ...DEFAULT_SHOWCASE };
   for (const r of readTable('settings.csv', files['settings.csv'], ['key', 'value'])) {
     const key = r.get('key').toLowerCase();
     switch (key) {
@@ -299,6 +320,15 @@ function readRules(files: CsvFiles): Rules {
       case 'points_on_full_repayment':
         rules.points.complete = int(r, 'value');
         break;
+      case 'signup':
+        showcase.signup = bool(r, 'value', false);
+        break;
+      case 'signup_opening_balance':
+        showcase.signupOpeningBalance = money(r, 'value');
+        break;
+      case 'circle_registered_only':
+        showcase.circleRegisteredOnly = bool(r, 'value', false);
+        break;
       case '':
         break;
       default:
@@ -325,7 +355,8 @@ function readRules(files: CsvFiles): Rules {
   if (rules.restructureMaxExtraMonths < 0) throw new CsvDataError('settings.csv: restructure_max_extra_months can’t be negative.');
   if (rules.restructureMinPayment < 100 || rules.restructureMinPayment % 100 !== 0)
     throw new CsvDataError('settings.csv: restructure_min_payment must be a whole-dollar amount of at least $1.');
-  return rules;
+  if (showcase.signupOpeningBalance < 0) throw new CsvDataError('settings.csv: signup_opening_balance can’t be negative.');
+  return { rules, showcase };
 }
 
 function contactCells(r: CsvRecord): { email?: string; phone?: string } {
@@ -338,7 +369,7 @@ function contactCells(r: CsvRecord): { email?: string; phone?: string } {
   return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 }
 
-function readPeople(files: CsvFiles): PersonRow[] {
+function readPeople(files: CsvFiles, showcase: ShowcaseSettings): PersonRow[] {
   const setup = readTable('people.csv', files['people.csv'], ['id', 'first_name']).map(
     (r): PersonRow => ({
       id: req(r, 'id'),
@@ -361,19 +392,32 @@ function readPeople(files: CsvFiles): PersonRow[] {
       createdAt: req(r, 'created_at'),
     }),
   );
-  const people = [...setup, ...created];
+  const registered = readTable('registered_people.csv', files['registered_people.csv'], ['id', 'nickname', 'phone']).map((r): PersonRow => {
+    const { phone } = contactCells(r);
+    if (!phone) fail(r, 'phone', 'is empty');
+    return {
+      id: req(r, 'id'),
+      firstName: req(r, 'nickname'),
+      lastName: '',
+      accountLabel: `Everyday Checking ••${phone.slice(-4)}`,
+      openingBalance: showcase.signupOpeningBalance,
+      phone,
+      registeredAt: req(r, 'registered_at'),
+    };
+  });
+  const people = [...setup, ...created, ...registered];
   const ids = new Set<string>();
   const emails = new Map<string, string>();
   const phones = new Map<string, string>();
   for (const p of people) {
-    if (ids.has(p.id)) throw new CsvDataError(`people.csv / new_people.csv: the id "${p.id}" appears twice.`);
+    if (ids.has(p.id)) throw new CsvDataError(`people.csv / new_people.csv / registered_people.csv: the id "${p.id}" appears twice.`);
     ids.add(p.id);
     if (p.email) {
       if (emails.has(p.email)) throw new CsvDataError(`people.csv / new_people.csv: "${p.id}" and "${emails.get(p.email)}" have the same email.`);
       emails.set(p.email, p.id);
     }
     if (p.phone) {
-      if (phones.has(p.phone)) throw new CsvDataError(`people.csv / new_people.csv: "${p.id}" and "${phones.get(p.phone)}" have the same phone.`);
+      if (phones.has(p.phone)) throw new CsvDataError(`people.csv / new_people.csv / registered_people.csv: "${p.id}" and "${phones.get(p.phone)}" have the same phone.`);
       phones.set(p.phone, p.id);
     }
   }
@@ -606,9 +650,11 @@ function readTransactions(files: CsvFiles): Transaction[] {
 // ---------------------------------------------------------------- public
 
 export function readDatabase(files: CsvFiles): Database {
-  const people = readPeople(files);
+  const { rules, showcase } = readRules(files);
+  const people = readPeople(files, showcase);
   return {
-    rules: readRules(files),
+    rules,
+    showcase,
     people,
     circles: readCircles(files, people),
     reasons: readReasons(files),
@@ -627,6 +673,10 @@ export function writeActivity(db: Database): Record<ActivityFile, string> {
   const o = (v: string | undefined) => v ?? '';
 
   for (const p of db.people) {
+    if (p.registeredAt) {
+      rows['registered_people.csv'].push({ id: p.id, nickname: p.firstName, phone: o(p.phone), registered_at: p.registeredAt });
+      continue;
+    }
     if (!p.createdBy) continue;
     rows['new_people.csv'].push({
       id: p.id,
