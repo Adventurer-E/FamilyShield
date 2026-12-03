@@ -17,6 +17,7 @@ const TYPES: Record<string, string> = {
 const PAGES: Record<string, string> = {
   '/app': 'app.html',
   '/bank': 'bank.html',
+  '/stage': 'stage.html',
   '/demo': 'index.html',
 };
 

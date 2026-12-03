@@ -21,6 +21,7 @@ export default defineConfig({
         // Live showcase: the phone app and the bank's dashboard (served by packages/server).
         app: resolve(__dirname, 'app.html'),
         bank: resolve(__dirname, 'bank.html'),
+        stage: resolve(__dirname, 'stage.html'),
       },
     },
   },

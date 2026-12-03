@@ -17,7 +17,12 @@ export interface SignedIn {
   phone: string;
 }
 
-const KEY = 'familyshield-phone-session-v1';
+/**
+ * The two-phone stage page (/stage) shows the app twice, as /app?phone=1 and
+ * /app?phone=2: each frame keeps its own sign-in, so the two phones are two people.
+ */
+const slot = new URLSearchParams(window.location.search).get('phone');
+const KEY = `familyshield-phone-session-v1${slot && /^\w{1,12}$/.test(slot) ? `:${slot}` : ''}`;
 
 /** Who this phone is signed in as. One phone is one person until they log out. */
 export function loadSession(): SignedIn | null {
