@@ -72,7 +72,10 @@ Extra columns are ignored.
 | `default_term_months` | Term the request screen starts at (between `min_term_months` and `max_term_months`) | `10` |
 | `lender_offer_amounts` | Quick-pick amounts a lender sees when offering, in dollars, separated by `\|`. Only amounts up to the request are shown; a "The full $X" choice appears when the request is larger than all of them | `250\|500\|1000` |
 | `max_pauses` | One-month pauses allowed per loan | `1` |
-| `pilot_signup_url` | Where the **Join the pilot** button on both FamilyShield homes goes, e.g. the waitlist Google Form, or a short link that counts clicks and forwards to it. Must start with `https://`; blank hides the button | the waitlist form |
+| `restructure_options` | How a borrower can change the plan of an active loan, separated by `\|`: `term` (a different number of remaining payments) and/or `monthly` (the most they can pay each month). Blank turns restructuring off | `term\|monthly` |
+| `max_restructures` | Approved plan changes allowed per loan (declined ones don't count); `0` turns restructuring off | `1` |
+| `restructure_max_extra_months` | How many payments a new plan can add to those left | `6` |
+| `restructure_min_payment` | Smallest monthly payment a new plan can have, in whole dollars | `25` |
 | `overdue_grace_days` | Days after a due date before an unpaid payment counts as **overdue**. Until they catch up, the borrower can't offer to lend | `3` |
 | `points_per_helper` | Points per relative who funds the loan | `100` |
 | `points_per_on_time_payment` | Points per on-time payment | `80` |
@@ -105,9 +108,10 @@ Use `example.com` emails and `555-01xx` numbers so they stay fictional.
 | `note` | Message shown to the borrower |
 | `auto_sign` | Sign the agreement automatically after the borrower signs |
 | `auto_approve_pause` | Approve pause requests automatically |
+| `auto_approve_restructure` | Approve a borrower's new plan automatically (blank = same as `auto_approve_pause`) |
 
 **Empty in the shared data**: nobody answers on their own, so every reply,
-signature and pause answer is made by switching to that person in **Viewing
+signature, pause and new-plan answer is made by switching to that person in **Viewing
 as**. Add a row to script someone, e.g. to demo the borrower's side alone;
 anyone not listed waits for a real person.
 
@@ -148,7 +152,7 @@ Setup tables are untouched.
 | --- | --- | --- |
 | `new_people.csv` | account created by adding someone | `id`, `first_name`, `last_name`, `email`, `phone`, `created_by` (who added them), `created_at`. Written when someone adds an email or phone that nobody in `people.csv` has; these people start with a $0 balance and also appear in **Viewing as**. Empty in the shared starting state |
 | `circles.csv` | (owner, member) pair | `owner_id`, `member_id`, `nickname` (how the owner refers to them, e.g. "Mom"; blank = their first name). A request goes to everyone in the borrower's circle when it is created. Edited from the app (docs/API.md, "Trusted circle"); a member can't be the owner or appear twice for the same owner |
-| `loans.csv` | request / loan | `id`, `borrower_id`, `reason` (car, medical, job, other, custom), `reason_label` (the borrower's own words, only for custom), `purpose`, `amount`, `months`, `status` (collecting, signing, active, repaid, cancelled), `created_at`, `funded_at`, `repaid_at`, `points`, `pauses_used` |
+| `loans.csv` | request / loan | `id`, `borrower_id`, `reason` (car, medical, job, other, custom), `reason_label` (the borrower's own words, only for custom), `purpose`, `amount`, `months`, `status` (collecting, signing, active, repaid, cancelled), `created_at`, `funded_at`, `repaid_at`, `points`, `pauses_used`, `restructures_used` (approved plan changes) |
 | `offers.csv` | person asked | `loan_id`, `member_id`, `status` (pending, offered, declined, expired), `amount`, `accepted`, `taken` (how much of the offer the borrower takes, in dollars; blank = all of it), `note`, `responded_at` |
 | `agreements.csv` | lender | `loan_id`, `lender_id`, `principal`, `interest_rate_percent`, `fee`, `total` (always recalculated as principal + fee), `borrower_signed_at`, `lender_signed_at` |
 | `installments.csv` | monthly payment | `loan_id`, `number` (1, 2, …), `due_date`, `amount`, `paid_at`, `on_time` |
@@ -156,6 +160,8 @@ Setup tables are untouched.
 | `points_log.csv` | points award | `loan_id`, `at`, `points`, `reason` (help, on-time, complete), `label` |
 | `pauses.csv` | pause request | `loan_id`, `status` (pending, approved, declined), `requested_at` |
 | `pause_answers.csv` | lender's pause answer | `loan_id`, `lender_id`, `answer` (yes, no, or blank = not answered) |
+| `restructures.csv` | the borrower's latest new plan (D1) | `loan_id`, `status` (pending, approved, declined), `kind` (term, monthly), `months` (payments left under the new plan), `monthly` (the borrower's monthly target in dollars, only for monthly), `from_months` (payments left when proposed), `requested_at`, `decided_at`. When approved, the new installments are in `installments.csv` |
+| `restructure_answers.csv` | lender's answer on a new plan | `loan_id`, `lender_id`, `answer` (yes, no, or blank = not answered) |
 | `claimed_rewards.csv` | claimed offer | `loan_id`, `reward_id`, `code` |
 | `transactions.csv` | bank posting | `id`, `user_id`, `at`, `amount` (+ in, − out), `memo` |
 | `mockup_clock.csv` | the mockup's calendar | `days_ahead`: how many days the mockup runs ahead of the real date (**Skip ahead** in the top bar), so due dates pass and payments become overdue. Empty in the shared starting state, i.e. today |

@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, nextInstallment, pointsToGo, repaymentSummary, rewardStatus } from '@familyshield/core';
+import { formatDate, formatMoney, nextInstallment, pointsToGo, repaymentSummary, restructureBlocker, rewardStatus } from '@familyshield/core';
 import type { LoanCase } from '@familyshield/core';
 import { useFs } from '../context';
 import { Button, Progress, Screen } from '../kit';
@@ -12,6 +12,9 @@ export function Repay({ loan }: { loan: LoanCase }) {
   const repaid = loan.status === 'repaid';
   const unlocked = REWARDS.filter((r) => ['available', 'claimed'].includes(rewardStatus(loan, r)));
   const pause = loan.pause;
+  // D1: the latest proposal for a new plan, and whether a new one can be proposed now.
+  const plan = loan.restructure;
+  const canRestructure = !repaid && restructureBlocker(loan, rules) === null;
   // C2: payments past due (and past the grace days) on this loan.
   const overdue = data.eligibility.overdue;
 
@@ -61,7 +64,7 @@ export function Repay({ loan }: { loan: LoanCase }) {
             {overdue && !repaid ? <AlertIcon size={18} stroke="#fff" /> : <CheckIcon size={18} />}
           </span>
           <div className="fs-grow">
-            <div style={{ fontWeight: 800 }}>{repaid ? 'Fully repaid' : overdue ? 'Behind on payments' : pause?.status === 'pending' ? 'Pause requested' : 'On track'}</div>
+            <div style={{ fontWeight: 800 }}>{repaid ? 'Fully repaid' : overdue ? 'Behind on payments' : pause?.status === 'pending' ? 'Pause requested' : plan?.status === 'pending' ? 'New plan requested' : 'On track'}</div>
             <div className="fs-small fs-muted">
               {repaid
                 ? `Finished ${loan.repaidAt ? formatDate(loan.repaidAt.slice(0, 10)) : ''}`
@@ -114,7 +117,7 @@ export function Repay({ loan }: { loan: LoanCase }) {
                 Cancel request
               </button>
             </div>
-          ) : loan.pausesUsed < rules.maxPauses ? (
+          ) : plan?.status === 'pending' ? null : loan.pausesUsed < rules.maxPauses ? (
             <Button variant="secondary" onClick={() => run(() => api.requestPause(loan.id))}>
               Need flexibility? Ask to pause a month
             </Button>
@@ -125,6 +128,32 @@ export function Repay({ loan }: { loan: LoanCase }) {
           )}
           {pause?.status === 'declined' ? (
             <div className="fs-tiny fs-muted">Your last pause request wasn’t approved. Your schedule is unchanged.</div>
+          ) : null}
+
+          {plan?.status === 'pending' ? (
+            <div className="fs-small" style={{ border: '1px dashed #B6BFCD', borderRadius: 12, padding: 12, color: '#3B4659' }}>
+              <div style={{ fontWeight: 800, color: 'var(--fs-ink)', marginBottom: 6 }}>
+                New plan sent privately: {plan.months} payment{plan.months === 1 ? '' : 's'} instead of {plan.fromMonths}
+              </div>
+              {Object.entries(plan.approvals)
+                .map(([id, answer]) => `${nameOf(id)}: ${answer === null ? 'waiting' : answer ? 'approved' : 'declined'}`)
+                .join(' · ')}
+              <div>If everyone approves, what’s left is spread over the new payments. Until then, keep paying as usual.</div>
+              <button type="button" className="fs-btn ghost small" style={{ padding: 0, marginTop: 4 }} onClick={() => run(() => api.cancelRestructure(loan.id))}>
+                Cancel new plan
+              </button>
+            </div>
+          ) : canRestructure ? (
+            <Button variant="secondary" onClick={() => go({ name: 'restructure' })}>
+              Change my plan: fewer or more payments
+            </Button>
+          ) : null}
+          {plan?.status === 'approved' ? (
+            <div className="fs-tiny fs-muted">
+              Your new plan was approved{plan.decidedAt ? ` on ${formatDate(plan.decidedAt.slice(0, 10))}` : ''}: {s.paymentsTotal} payments in all.
+            </div>
+          ) : plan?.status === 'declined' ? (
+            <div className="fs-tiny fs-muted">Your new plan wasn’t approved. Your schedule is unchanged.</div>
           ) : null}
         </section>
       ) : null}

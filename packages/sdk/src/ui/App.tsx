@@ -5,6 +5,7 @@ import { Request } from './screens/Request';
 import { Offers } from './screens/Offers';
 import { Agreement } from './screens/Agreement';
 import { Repay } from './screens/Repay';
+import { Restructure } from './screens/Restructure';
 import { Reward } from './screens/Reward';
 import { LenderLoan, Respond } from './screens/Lender';
 import { Circle } from './screens/Circle';
@@ -37,10 +38,16 @@ export function Screens() {
     case 'agreement':
     case 'repay':
       return loan ? <BorrowerStep requested={route.name} /> : <Home />;
+    case 'restructure':
+      // Only while the loan is active; otherwise show where the loan really is.
+      return loan?.status === 'active' ? <Restructure loan={loan} /> : loan ? <BorrowerStep requested="repay" /> : <Home />;
     case 'circle':
       return <Circle />;
-    case 'reward':
-      return loan ? <Reward loan={loan} rewardId={route.rewardId} /> : <Home />;
+    case 'reward': {
+      // A lender opens it from a loan they helped with; the borrower from their own loan.
+      const rewardLoan = route.loanId ? data.incoming.find((l) => l.id === route.loanId) : loan;
+      return rewardLoan ? <Reward loan={rewardLoan} rewardId={route.rewardId} /> : <Home />;
+    }
     case 'respond':
     case 'lender': {
       const incoming = data.incoming.find((l) => l.id === route.loanId);

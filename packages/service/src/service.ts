@@ -3,6 +3,9 @@ import {
   assertEligible,
   bankDashboard,
   cancelPause,
+  cancelRestructure,
+  proposeRestructure,
+  respondToRestructure,
   checkEligibility,
   cancelRequest,
   claimReward,
@@ -30,6 +33,7 @@ import type {
   LenderResponse,
   LoanCase,
   MockupPerson,
+  RestructureChange,
   Person,
   Profile,
 } from '@familyshield/core';
@@ -60,11 +64,11 @@ export interface ServiceOptions {
   random?: () => number;
   /** How long an auto-signing relative waits after the borrower signs. */
   autoSignDelayMs?: number;
-  /** How long an auto-approving relative waits before answering a pause. */
+  /** How long an auto-approving relative waits before answering a pause or a new plan. */
   autoPauseDelayMs?: number;
 }
 
-/** What a lender may see: their own offer, agreement, payouts and pause answer only. */
+/** What a lender may see: their own offer, agreement, payouts, and pause and new-plan answers only. */
 export function redactForLender(loan: LoanCase, viewerId: string): LoanCase {
   const copy = structuredClone(loan);
   copy.offers = copy.offers.filter((o) => o.memberId === viewerId);
@@ -75,6 +79,12 @@ export function redactForLender(loan: LoanCase, viewerId: string): LoanCase {
   });
   if (copy.pause) {
     copy.pause.approvals = viewerId in copy.pause.approvals ? { [viewerId]: copy.pause.approvals[viewerId] ?? null } : {};
+  }
+  if (copy.restructure) {
+    const a = copy.restructure.approvals;
+    copy.restructure.approvals = viewerId in a ? { [viewerId]: a[viewerId] ?? null } : {};
+    // A monthly target is the borrower's whole payment, which includes other lenders' shares.
+    delete copy.restructure.monthly;
   }
   return copy;
 }
@@ -229,6 +239,17 @@ export class FamilyShieldService {
           Date.parse(l.pause.requestedAt) + this.autoPauseDelayMs <= now
         ) {
           this.apply(db, l.id, (x) => respondToPause(x, auto.memberId, true));
+          changed = true;
+          l = current();
+        }
+        if (
+          auto.autoApproveRestructure &&
+          l.status === 'active' &&
+          l.restructure?.status === 'pending' &&
+          l.restructure.approvals[auto.memberId] === null &&
+          Date.parse(l.restructure.requestedAt) + this.autoPauseDelayMs <= now
+        ) {
+          this.apply(db, l.id, (x) => respondToRestructure(x, auto.memberId, true, at));
           changed = true;
         }
       }
@@ -426,6 +447,13 @@ export class FamilyShieldService {
   cancelPause(userId: string, loanId: string) {
     return this.mutate(loanId, cancelPause, this.asBorrower(userId));
   }
+  /** Propose a new plan for what's left on an active loan (D1). Every lender must approve. */
+  proposeRestructure(userId: string, loanId: string, change: RestructureChange) {
+    return this.mutate(loanId, (l, db) => proposeRestructure(l, change, this.iso(), db.rules), this.asBorrower(userId));
+  }
+  cancelRestructure(userId: string, loanId: string) {
+    return this.mutate(loanId, cancelRestructure, this.asBorrower(userId));
+  }
   claimReward(userId: string, loanId: string, rewardId: string) {
     return this.mutate(
       loanId,
@@ -453,6 +481,9 @@ export class FamilyShieldService {
   }
   respondToPause(userId: string, loanId: string, approve: boolean) {
     return redactForLender(this.mutate(loanId, (l) => respondToPause(l, userId, approve), this.asLender(userId)), userId);
+  }
+  respondToRestructure(userId: string, loanId: string, approve: boolean) {
+    return redactForLender(this.mutate(loanId, (l) => respondToRestructure(l, userId, approve, this.iso()), this.asLender(userId)), userId);
   }
 
   // ------------------------------------------------------------ trusted circle

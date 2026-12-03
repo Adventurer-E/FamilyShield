@@ -90,6 +90,8 @@ export function createLoanCase(input: NewRequest, rules: Rules = DEFAULT_RULES):
     pointsLog: [],
     pause: null,
     pausesUsed: 0,
+    restructure: null,
+    restructuresUsed: 0,
     claimedRewards: {},
   };
 }
@@ -270,6 +272,8 @@ export function recordPayment(loan: LoanCase, now: IsoTimestamp, rules: Rules = 
   // Paying while a pause is pending withdraws the pause request.
   if (next.pause?.status === 'pending') next.pause = null;
   if (!nextInstallment(next)) {
+    // Nothing left to restructure.
+    if (next.restructure?.status === 'pending') next.restructure = null;
     next.status = 'repaid';
     next.repaidAt = now;
     award(next, { at: now, points: rules.points.complete, reason: 'complete', label: 'Fully repaid' });
@@ -281,6 +285,7 @@ export function requestPause(loan: LoanCase, now: IsoTimestamp, rules: Rules = D
   invariant(loan.status === 'active', 'INVALID_STATE', 'You can only pause an active loan.');
   invariant(loan.pause?.status !== 'pending', 'INVALID_STATE', 'A pause request is already waiting for an answer.');
   invariant(loan.pausesUsed < rules.maxPauses, 'LIMIT_REACHED', 'You’ve used the pause available on this loan.');
+  invariant(loan.restructure?.status !== 'pending', 'INVALID_STATE', 'Wait for the answer on your new plan before asking to pause.');
   const next = clone(loan);
   next.pause = {
     status: 'pending',

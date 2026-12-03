@@ -26,10 +26,17 @@ export interface Rules {
   /** How many one-month pauses a borrower may ask for over a loan's life. */
   maxPauses: number;
   /**
-   * Link behind the "Join the pilot" button on both homes (e.g. the waitlist
-   * form, or a short link that counts clicks). Blank hides the button.
+   * Restructuring an active loan (D1). Which kinds of change a borrower may propose:
+   * 'term' (a different number of remaining payments) and/or 'monthly' (a target
+   * monthly payment). An empty list turns restructuring off.
    */
-  pilotSignupUrl?: string;
+  restructureOptions: Array<'term' | 'monthly'>;
+  /** How many approved restructurings a loan may have over its life. 0 turns it off. */
+  maxRestructures: number;
+  /** How many payments a new plan may add to those left. */
+  restructureMaxExtraMonths: number;
+  /** The smallest monthly payment a new plan may have, in cents. */
+  restructureMinPayment: Cents;
   /** Days after a due date before an unpaid installment counts as overdue (see overdue.ts). */
   overdueGraceDays: number;
   /** Family points. Points belong to the whole circle on a loan, not one person. */
@@ -55,6 +62,10 @@ export const DEFAULT_RULES: Rules = {
   defaultTerm: 10,
   offerAmounts: [25_000, 50_000, 100_000], // $250, $500, $1,000
   maxPauses: 1,
+  restructureOptions: ['term', 'monthly'],
+  maxRestructures: 1,
+  restructureMaxExtraMonths: 6,
+  restructureMinPayment: 2_500, // $25
   overdueGraceDays: 0,
   points: { help: 100, onTime: 80, complete: 200 },
 };

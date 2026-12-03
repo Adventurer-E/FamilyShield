@@ -11,6 +11,11 @@ export function Reward({ loan, rewardId }: { loan: LoanCase; rewardId: string })
   const code = loan.claimedRewards[reward.id];
   const unlockedOn = (loan.repaidAt ?? new Date().toISOString()).slice(0, 10);
   const helpers = loan.agreements.map((a) => nameOf(a.lenderId));
+  // A lender sees the offer and the family code; only the borrower claims it.
+  const asLender = loan.borrowerId !== data.profile.me.id;
+  const borrower = nameOf(loan.borrowerId);
+  // A lender's copy of the loan only lists their own agreement, so name the borrower and "family" instead.
+  const sharedWith = asLender ? `${borrower} and the family who helped` : helpers.join(' and ');
 
   const claim = async () => {
     const after = await run(() => api.claimReward(loan.id, reward.id));
@@ -34,7 +39,7 @@ export function Reward({ loan, rewardId }: { loan: LoanCase; rewardId: string })
       <section className="fs-card flush">
         <Terms
           rows={[
-            ['Who can use it', `You, ${helpers.join(' and ')}: one shared booking`],
+            ['Who can use it', `You, ${sharedWith}: one shared booking`],
             ['Valid until', formatDate(addMonths(unlockedOn, reward.validForMonths))],
             ['Terms', reward.terms],
           ]}
@@ -46,10 +51,18 @@ export function Reward({ loan, rewardId }: { loan: LoanCase; rewardId: string })
           <div className="fs-code">
             <div className="fs-tiny fs-muted" style={{ fontWeight: 800, letterSpacing: '.06em' }}>YOUR FAMILY CODE</div>
             <strong>{code}</strong>
-            <div className="fs-small" style={{ color: '#3B4659' }}>Shared with {helpers.join(' and ')} in FamilyShield</div>
+            <div className="fs-small" style={{ color: '#3B4659' }}>
+              {asLender ? `Claimed by ${borrower} · shared with you in FamilyShield` : `Shared with ${sharedWith} in FamilyShield`}
+            </div>
           </div>
           <Button variant="dark">Book with {reward.partner}</Button>
         </>
+      ) : asLender ? (
+        <Notice kind="info">
+          {status === 'available'
+            ? `${borrower} can claim this offer for the family. The code then shows here for you too.`
+            : `This offer opens when ${borrower} has fully repaid. Once claimed, the code shows here for you too.`}
+        </Notice>
       ) : (
         <Button disabled={status !== 'available'} onClick={claim}>
           Claim offer for my family

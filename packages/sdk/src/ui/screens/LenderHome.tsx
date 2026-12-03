@@ -3,7 +3,7 @@ import type { LenderAgreementItem, LenderOfferItem, LoanCase } from '@familyshie
 import { useFs } from '../context';
 import { Avatar, Progress, Screen } from '../kit';
 import { ChevronIcon } from '../icons';
-import { PilotSignup, RoleSwitch, TrustedCircle } from './Home';
+import { RoleSwitch, TrustedCircle } from './Home';
 
 type Pill = { text: string; tone: '' | 'brand' | 'solid' | 'warn' };
 
@@ -99,6 +99,10 @@ function OffersList({ items }: { items: LenderOfferItem[] }) {
 function agreementText(item: LenderAgreementItem, who: string): { detail: string; pill: Pill } {
   const next = item.next ? ` · next ${formatMoney(item.next.amount)} on ${formatDate(item.next.dueDate)}` : '';
   if (item.action === 'pause') return { detail: `${who} asked to pause one month`, pill: { text: 'Answer', tone: 'solid' } };
+  if (item.action === 'restructure') {
+    const plan = item.loan.restructure!;
+    return { detail: `${who} asked to change the plan to ${plan.months} payment${plan.months === 1 ? '' : 's'}`, pill: { text: 'Answer', tone: 'solid' } };
+  }
   switch (item.state) {
     case 'to-sign':
       return {
@@ -181,7 +185,6 @@ export function LenderHome() {
       ) : null}
 
       <TrustedCircle />
-      <PilotSignup />
     </Screen>
   );
 }

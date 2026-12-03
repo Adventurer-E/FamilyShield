@@ -9,6 +9,7 @@ import type {
   Offer,
   OfferStatus,
   PauseStatus,
+  RestructureKind,
   PointsEntry,
   Reason,
   ReasonOption,
@@ -65,6 +66,8 @@ export interface AutoReplyRow {
   note?: string;
   autoSign: boolean;
   autoApprovePause: boolean;
+  /** Approve a borrower's new plan (D1) automatically. Blank = same as auto_approve_pause. */
+  autoApproveRestructure: boolean;
 }
 
 export interface Transaction {
@@ -110,7 +113,7 @@ export const SETUP_TABLES = {
   'people.csv': ['id', 'first_name', 'last_name', 'account_label', 'opening_balance', 'email', 'phone'],
   'reasons.csv': ['id', 'label', 'template'],
   'rewards.csv': ['id', 'name', 'short_label', 'points_needed', 'category', 'partner', 'headline', 'detail', 'terms', 'valid_for_months'],
-  'auto_replies.csv': ['member_id', 'reply_after_seconds', 'reply', 'offer_amount', 'note', 'auto_sign', 'auto_approve_pause'],
+  'auto_replies.csv': ['member_id', 'reply_after_seconds', 'reply', 'offer_amount', 'note', 'auto_sign', 'auto_approve_pause', 'auto_approve_restructure'],
   'example_transactions.csv': ['id', 'date', 'name', 'category', 'amount'],
 } as const;
 
@@ -119,7 +122,7 @@ export const ACTIVITY_TABLES = {
   'circles.csv': ['owner_id', 'member_id', 'nickname'],
   // Accounts created when someone adds an email or phone that nobody in people.csv has.
   'new_people.csv': ['id', 'first_name', 'last_name', 'email', 'phone', 'created_by', 'created_at'],
-  'loans.csv': ['id', 'borrower_id', 'reason', 'reason_label', 'purpose', 'amount', 'months', 'status', 'created_at', 'funded_at', 'repaid_at', 'points', 'pauses_used'],
+  'loans.csv': ['id', 'borrower_id', 'reason', 'reason_label', 'purpose', 'amount', 'months', 'status', 'created_at', 'funded_at', 'repaid_at', 'points', 'pauses_used', 'restructures_used'],
   'offers.csv': ['loan_id', 'member_id', 'status', 'amount', 'accepted', 'taken', 'note', 'responded_at'],
   'agreements.csv': ['loan_id', 'lender_id', 'principal', 'interest_rate_percent', 'fee', 'total', 'borrower_signed_at', 'lender_signed_at'],
   'installments.csv': ['loan_id', 'number', 'due_date', 'amount', 'paid_at', 'on_time'],
@@ -127,6 +130,9 @@ export const ACTIVITY_TABLES = {
   'points_log.csv': ['loan_id', 'at', 'points', 'reason', 'label'],
   'pauses.csv': ['loan_id', 'status', 'requested_at'],
   'pause_answers.csv': ['loan_id', 'lender_id', 'answer'],
+  // D1: the borrower's latest proposal for a new plan, and each lender's answer.
+  'restructures.csv': ['loan_id', 'status', 'kind', 'months', 'monthly', 'from_months', 'requested_at', 'decided_at'],
+  'restructure_answers.csv': ['loan_id', 'lender_id', 'answer'],
   'claimed_rewards.csv': ['loan_id', 'reward_id', 'code'],
   'transactions.csv': ['id', 'user_id', 'at', 'amount', 'memo'],
   // Mockup only: days the mockup's calendar runs ahead of today. Blank or no row = 0.
@@ -261,12 +267,26 @@ function readRules(files: CsvFiles): Rules {
       case 'max_pauses':
         rules.maxPauses = int(r, 'value');
         break;
-      case 'pilot_signup_url': {
-        const url = opt(r, 'value');
-        if (url && !/^https?:\/\//i.test(url)) fail(r, 'value', 'must start with https:// (or leave it blank to hide the button)');
-        rules.pilotSignupUrl = url;
+      case 'restructure_options':
+        rules.restructureOptions = r
+          .get('value')
+          .split(/[|;/\s]+/)
+          .filter(Boolean)
+          .map((t) => {
+            const k = t.toLowerCase();
+            if (k !== 'term' && k !== 'monthly') fail(r, 'value', `"${t}" isn’t an option: use term and/or monthly (or leave it blank to turn restructuring off)`);
+            return k;
+          });
         break;
-      }
+      case 'max_restructures':
+        rules.maxRestructures = int(r, 'value');
+        break;
+      case 'restructure_max_extra_months':
+        rules.restructureMaxExtraMonths = int(r, 'value');
+        break;
+      case 'restructure_min_payment':
+        rules.restructureMinPayment = money(r, 'value');
+        break;
       case 'overdue_grace_days':
         rules.overdueGraceDays = int(r, 'value');
         break;
@@ -301,6 +321,10 @@ function readRules(files: CsvFiles): Rules {
   if (!Number.isInteger(rules.defaultTerm) || rules.defaultTerm < rules.termMin || rules.defaultTerm > rules.termMax)
     throw new CsvDataError('settings.csv: default_term_months must be between min_term_months and max_term_months.');
   if (rules.overdueGraceDays < 0) throw new CsvDataError('settings.csv: overdue_grace_days can’t be negative.');
+  if (rules.maxRestructures < 0) throw new CsvDataError('settings.csv: max_restructures can’t be negative.');
+  if (rules.restructureMaxExtraMonths < 0) throw new CsvDataError('settings.csv: restructure_max_extra_months can’t be negative.');
+  if (rules.restructureMinPayment < 100 || rules.restructureMinPayment % 100 !== 0)
+    throw new CsvDataError('settings.csv: restructure_min_payment must be a whole-dollar amount of at least $1.');
   return rules;
 }
 
@@ -435,6 +459,7 @@ function readAutoReplies(files: CsvFiles): AutoReplyRow[] {
     note: opt(r, 'note'),
     autoSign: bool(r, 'auto_sign', true),
     autoApprovePause: bool(r, 'auto_approve_pause', true),
+    autoApproveRestructure: bool(r, 'auto_approve_restructure', bool(r, 'auto_approve_pause', true)),
   }));
 }
 
@@ -443,6 +468,7 @@ function readAutoReplies(files: CsvFiles): AutoReplyRow[] {
 const LOAN_STATUSES = ['collecting', 'signing', 'active', 'repaid', 'cancelled'] as const satisfies readonly LoanStatus[];
 const OFFER_STATUSES = ['pending', 'offered', 'declined', 'expired'] as const satisfies readonly OfferStatus[];
 const PAUSE_STATUSES = ['pending', 'approved', 'declined'] as const satisfies readonly PauseStatus[];
+const RESTRUCTURE_KINDS = ['term', 'monthly'] as const satisfies readonly RestructureKind[];
 const POINT_REASONS = ['help', 'on-time', 'complete'] as const satisfies readonly PointsEntry['reason'][];
 
 function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
@@ -463,11 +489,14 @@ function readLoans(files: CsvFiles): LoanCase[] {
   const points = groupBy(t('points_log.csv'), (r) => r.get('loan_id'));
   const pauses = groupBy(t('pauses.csv'), (r) => r.get('loan_id'));
   const answers = groupBy(t('pause_answers.csv'), (r) => r.get('loan_id'));
+  const restructures = groupBy(t('restructures.csv'), (r) => r.get('loan_id'));
+  const restructureAnswers = groupBy(t('restructure_answers.csv'), (r) => r.get('loan_id'));
   const claims = groupBy(t('claimed_rewards.csv'), (r) => r.get('loan_id'));
 
   return t('loans.csv').map((r): LoanCase => {
     const id = req(r, 'id');
     const pauseRow = pauses.get(id)?.at(-1);
+    const planRow = restructures.get(id)?.at(-1);
     return {
       id,
       borrowerId: req(r, 'borrower_id'),
@@ -482,6 +511,7 @@ function readLoans(files: CsvFiles): LoanCase[] {
       repaidAt: opt(r, 'repaid_at'),
       points: int(r, 'points', 0),
       pausesUsed: int(r, 'pauses_used', 0),
+      restructuresUsed: int(r, 'restructures_used', 0),
       offers: (offers.get(id) ?? []).map(
         (o): Offer => ({
           memberId: req(o, 'member_id'),
@@ -536,6 +566,18 @@ function readLoans(files: CsvFiles): LoanCase[] {
             status: oneOf(pauseRow, 'status', PAUSE_STATUSES),
             requestedAt: req(pauseRow, 'requested_at'),
             approvals: Object.fromEntries((answers.get(id) ?? []).map((a) => [req(a, 'lender_id'), answer(a, 'answer')])),
+          }
+        : null,
+      restructure: planRow
+        ? {
+            status: oneOf(planRow, 'status', PAUSE_STATUSES),
+            kind: oneOf(planRow, 'kind', RESTRUCTURE_KINDS),
+            months: int(planRow, 'months'),
+            ...(opt(planRow, 'monthly') ? { monthly: money(planRow, 'monthly') } : {}),
+            fromMonths: int(planRow, 'from_months'),
+            requestedAt: req(planRow, 'requested_at'),
+            ...(opt(planRow, 'decided_at') ? { decidedAt: opt(planRow, 'decided_at') } : {}),
+            approvals: Object.fromEntries((restructureAnswers.get(id) ?? []).map((a) => [req(a, 'lender_id'), answer(a, 'answer')])),
           }
         : null,
       claimedRewards: Object.fromEntries((claims.get(id) ?? []).map((c) => [req(c, 'reward_id'), req(c, 'code')])),
@@ -614,6 +656,7 @@ export function writeActivity(db: Database): Record<ActivityFile, string> {
       repaid_at: o(l.repaidAt),
       points: String(l.points),
       pauses_used: String(l.pausesUsed),
+      restructures_used: String(l.restructuresUsed),
     });
     for (const offer of l.offers) {
       rows['offers.csv'].push({
@@ -659,6 +702,22 @@ export function writeActivity(db: Database): Record<ActivityFile, string> {
       rows['pauses.csv'].push({ loan_id: l.id, status: l.pause.status, requested_at: l.pause.requestedAt });
       for (const [lenderId, ans] of Object.entries(l.pause.approvals)) {
         rows['pause_answers.csv'].push({ loan_id: l.id, lender_id: lenderId, answer: ans === null ? '' : fmtBool(ans) });
+      }
+    }
+    if (l.restructure) {
+      const plan = l.restructure;
+      rows['restructures.csv'].push({
+        loan_id: l.id,
+        status: plan.status,
+        kind: plan.kind,
+        months: String(plan.months),
+        monthly: plan.monthly === undefined ? '' : fmtMoney(plan.monthly),
+        from_months: String(plan.fromMonths),
+        requested_at: plan.requestedAt,
+        decided_at: o(plan.decidedAt),
+      });
+      for (const [lenderId, ans] of Object.entries(plan.approvals)) {
+        rows['restructure_answers.csv'].push({ loan_id: l.id, lender_id: lenderId, answer: ans === null ? '' : fmtBool(ans) });
       }
     }
     for (const [rewardId, code] of Object.entries(l.claimedRewards)) {

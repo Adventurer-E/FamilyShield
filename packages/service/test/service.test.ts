@@ -98,7 +98,7 @@ describe('reading data/', () => {
     expect(db.rules.defaultAmount).toBe(150_000);
     expect(db.rules.defaultTerm).toBe(10);
     expect(db.rules.offerAmounts).toEqual([25_000, 50_000, 100_000]);
-    expect(db.reasons.map((r) => r.id)).toEqual(['car', 'medical', 'job', 'other']);
+    expect(db.reasons.map((r) => r.id)).toEqual(['car', 'medical', 'job']);
     expect(db.reasons[1]!.template).toContain('didn’t fully cover, and');
     expect(db.exampleTransactions.map((t) => [t.name, t.amount])).toEqual([
       ['Corner Grocery', -8_624],
@@ -206,7 +206,7 @@ describe('the service over CSVs', () => {
 
   it('serves reasons and example transactions without counting them in the balance', () => {
     const { svc } = setup();
-    expect(svc.config().reasons).toHaveLength(4);
+    expect(svc.config().reasons).toHaveLength(3);
     const account = svc.account('alex');
     expect(account.balance).toBe(432_850);
     expect(account.exampleTransactions).toHaveLength(3);
@@ -272,16 +272,6 @@ describe('the service over CSVs', () => {
     svc.reset();
     expect(storage.files['loans.csv']!.trim().split('\n')).toHaveLength(1);
     expect(svc.people()).toHaveLength(4);
-  });
-});
-
-describe('pilot sign-up link', () => {
-  it('reads pilot_signup_url, hides the button when blank, and rejects non-links', () => {
-    const base = loadDataDir();
-    expect(readDatabase(base).rules.pilotSignupUrl).toMatch(/^https:\/\//);
-    const withValue = (v: string) => ({ ...base, 'settings.csv': base['settings.csv']!.replace(/^pilot_signup_url,[^,]*,/m, `pilot_signup_url,${v},`) });
-    expect(readDatabase(withValue('')).rules.pilotSignupUrl).toBeUndefined();
-    expect(() => readDatabase(withValue('forms.gle/abc'))).toThrow(/pilot_signup_url|https/);
   });
 });
 
@@ -629,5 +619,95 @@ describe('scripted relatives (auto_replies.csv)', () => {
     svc.requestPause('alex', loan.id);
     advance(2_000); // and approves the pause
     expect(svc.myLoan('alex')!.pause!.status).toBe('approved');
+  });
+});
+
+describe('restructuring an active loan (D1)', () => {
+  /** Mom lends $600 and Maya $400 over 6 months; both signed. */
+  function active(overrides: CsvFiles = {}) {
+    const env = setup(overrides);
+    const { svc } = env;
+    const loan = svc.createRequest('alex', { reason: 'car', purpose: 'x', amount: 100_000, months: 6 });
+    svc.respond('mom', loan.id, { kind: 'offer', amount: 60_000 });
+    svc.respond('maya', loan.id, { kind: 'offer', amount: 40_000 });
+    svc.setOfferAccepted('alex', loan.id, 'mom', true);
+    svc.setOfferAccepted('alex', loan.id, 'maya', true);
+    svc.signAsBorrower('alex', loan.id);
+    svc.signAsLender('mom', loan.id);
+    svc.signAsLender('maya', loan.id);
+    return { ...env, loanId: loan.id };
+  }
+
+  it('reads its options and limits from settings.csv', () => {
+    const { svc, storage } = setup();
+    expect(svc.config().rules).toMatchObject({ restructureOptions: ['term', 'monthly'], maxRestructures: 1, restructureMaxExtraMonths: 6, restructureMinPayment: 2_500 });
+    storage.files['settings.csv'] = storage.files['settings.csv']!.replace('restructure_options,term|monthly,', 'restructure_options,,').replace('restructure_min_payment,25,', 'restructure_min_payment,40,');
+    expect(svc.config().rules).toMatchObject({ restructureOptions: [], restructureMinPayment: 4_000 });
+    storage.files['settings.csv'] = storage.files['settings.csv']!.replace('restructure_options,,', 'restructure_options,shorter,');
+    expect(() => svc.config()).toThrow(/isn’t an option/);
+  });
+
+  it('asks every lender privately and rebuilds the schedule when all approve', () => {
+    const { svc, storage, loanId } = active();
+    const proposed = svc.proposeRestructure('alex', loanId, { kind: 'monthly', monthly: 10_000 }); // $1,050 at $100 → 11 payments
+    expect(proposed.restructure).toMatchObject({ status: 'pending', kind: 'monthly', monthly: 10_000, months: 11, fromMonths: 6 });
+    expect(storage.files['restructures.csv']).toContain(`${loanId},pending,monthly,11,100.00,6,`);
+
+    // Each lender sees only their own answer, and not the borrower's whole monthly payment.
+    const forMom = svc.incoming('mom')[0]!;
+    expect(forMom.restructure).toMatchObject({ status: 'pending', months: 11, approvals: { mom: null } });
+    expect(Object.keys(forMom.restructure!.approvals)).toEqual(['mom']);
+    expect(forMom.restructure!.monthly).toBeUndefined();
+
+    svc.respondToRestructure('mom', loanId, true);
+    expect(svc.incoming('maya')[0]!.restructure!.approvals).toEqual({ maya: null });
+    expect(() => svc.respondToRestructure('lisa', loanId, true)).toThrow(/not a lender/); // asked, but never lent
+    const forMaya = svc.respondToRestructure('maya', loanId, true);
+    expect(forMaya.schedule).toHaveLength(11);
+    expect(forMaya.schedule.reduce((t, i) => t + i.amount, 0)).toBe(40_000); // Maya's own share, to the cent
+
+    const loan = svc.myLoan('alex')!;
+    expect(loan).toMatchObject({ months: 11, restructuresUsed: 1, restructure: { status: 'approved' } });
+    expect(loan.schedule.reduce((t, i) => t + i.amount, 0)).toBe(105_000);
+    // And it all survives a round trip through the CSV files.
+    expect(readDatabase(storage.files).loans[0]).toEqual(loan);
+    expect(storage.files['restructure_answers.csv']).toContain(`${loanId},maya,yes`);
+  });
+
+  it('lets the borrower cancel, and refuses what the settings don’t allow', () => {
+    const { svc, storage, loanId } = active();
+    expect(() => svc.proposeRestructure('mom', loanId, { kind: 'term', months: 8 })).toThrow();
+    svc.proposeRestructure('alex', loanId, { kind: 'term', months: 8 });
+    expect(svc.cancelRestructure('alex', loanId).restructure).toBeNull();
+    storage.files['settings.csv'] = storage.files['settings.csv']!.replace('max_restructures,1,', 'max_restructures,0,');
+    expect(() => svc.proposeRestructure('alex', loanId, { kind: 'term', months: 8 })).toThrow(/isn’t offered/);
+  });
+
+  it('scripted relatives approve a new plan too', () => {
+    const { svc, advance, loanId } = active({
+      'auto_replies.csv':
+        'member_id,reply_after_seconds,reply,offer_amount,note,auto_sign,auto_approve_pause,auto_approve_restructure\nmom,60,offer,600,,yes,yes,yes\nmaya,60,offer,400,,yes,yes,\n',
+    });
+    svc.proposeRestructure('alex', loanId, { kind: 'term', months: 9 });
+    advance(2_000); // Mom (yes) and Maya (blank = same as auto_approve_pause) approve
+    expect(svc.myLoan('alex')!).toMatchObject({ months: 9, restructure: { status: 'approved' } });
+  });
+});
+
+describe('partner rewards for lenders', () => {
+  it('shows a lender the family code once the borrower claims an offer', () => {
+    const { svc } = setup();
+    const loan = svc.createRequest('alex', { reason: 'car', purpose: 'x', amount: 100_000, months: 3 });
+    svc.respond('mom', loan.id, { kind: 'offer', amount: 100_000 });
+    svc.setOfferAccepted('alex', loan.id, 'mom', true);
+    svc.signAsBorrower('alex', loan.id);
+    svc.signAsLender('mom', loan.id);
+    for (let k = 0; k < 3; k++) svc.makePayment('alex', loan.id);
+    const claimed = svc.claimReward('alex', loan.id, 'dinner');
+    const code = claimed.claimedRewards['dinner']!;
+    expect(code).toMatch(/^FS-/);
+    // Mom helped, so she sees the same code; only Alex can claim.
+    expect(svc.incoming('mom')[0]!.claimedRewards).toEqual({ dinner: code });
+    expect(() => svc.claimReward('mom', loan.id, 'trip')).toThrow();
   });
 });

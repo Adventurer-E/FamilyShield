@@ -68,6 +68,29 @@ export interface PauseRequest {
   approvals: Record<PersonId, boolean | null>;
 }
 
+/**
+ * Restructuring (D1): the borrower proposes a new plan for what is still owed on an
+ * active loan, either a different number of remaining payments ('term') or a target
+ * monthly payment ('monthly'). Like a pause, every lender must approve.
+ */
+export type RestructureKind = 'term' | 'monthly';
+
+export interface RestructureRequest {
+  status: PauseStatus;
+  kind: RestructureKind;
+  /** How many payments are left under the new plan. */
+  months: number;
+  /** For 'monthly': the most the borrower wants to pay each month. */
+  monthly?: Cents;
+  /** How many payments were left when it was proposed. */
+  fromMonths: number;
+  requestedAt: IsoTimestamp;
+  /** When the last answer came in (approved or declined). */
+  decidedAt?: IsoTimestamp;
+  /** lenderId → true (approved), false (declined), null (not answered yet) */
+  approvals: Record<PersonId, boolean | null>;
+}
+
 export interface PointsEntry {
   at: IsoTimestamp;
   points: number;
@@ -102,6 +125,10 @@ export interface LoanCase {
   pointsLog: PointsEntry[];
   pause: PauseRequest | null;
   pausesUsed: number;
+  /** The latest restructuring proposal (D1), whatever its outcome, or null. */
+  restructure: RestructureRequest | null;
+  /** Approved restructurings so far. */
+  restructuresUsed: number;
   /** rewardId → claim code */
   claimedRewards: Record<string, string>;
 }

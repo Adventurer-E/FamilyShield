@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, isOpen, nextInstallment } from '@familyshield/core';
+import { formatDate, formatMoney, isOpen, lenderAction, nextInstallment } from '@familyshield/core';
 import type { AccountSummary, Eligibility, LoanCase } from '@familyshield/core';
 
 /** What the FamilyShield entry card says, from the FamilyShield API. */
@@ -9,15 +9,8 @@ export function entrySubtitle(
   eligibility: Eligibility | null,
 ): { text: string; badge?: string } {
   if (eligibility?.overdue) return { text: `Family payment late · ${formatMoney(eligibility.overdue.amount)} to catch up`, badge: 'LATE' };
-  const needsMe = incoming.filter((l) => {
-    const offer = l.offers.find((o) => o.memberId === userId);
-    const agreement = l.agreements.find((a) => a.lenderId === userId);
-    return (
-      (l.status === 'collecting' && offer?.status === 'pending') ||
-      (l.status === 'signing' && agreement && !agreement.lenderSignedAt) ||
-      (l.pause?.status === 'pending' && l.pause.approvals[userId] === null)
-    );
-  });
+  // Reply, sign, or answer a pause or new plan: the same rule as the lender home (core: lenderAction).
+  const needsMe = incoming.filter((l) => lenderAction(l, userId) !== null);
   if (needsMe.length) return { text: `Your family needs you · ${needsMe.length} to review`, badge: String(needsMe.length) };
   if (myLoan && isOpen(myLoan)) {
     if (myLoan.status === 'collecting') return { text: 'Your request is collecting private offers' };

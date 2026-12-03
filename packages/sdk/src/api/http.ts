@@ -1,5 +1,5 @@
 import { FamilyShieldError } from '@familyshield/core';
-import type { Cents, FamilyShieldErrorCode, LenderResponse, LoanCase, Person } from '@familyshield/core';
+import type { Cents, FamilyShieldErrorCode, LenderResponse, LoanCase, Person, RestructureChange } from '@familyshield/core';
 import type { AppConfig, CreateRequestInput, Eligibility, FamilyShieldApi, Profile } from './types';
 
 export interface HttpApiOptions {
@@ -106,6 +106,12 @@ export class HttpApi implements FamilyShieldApi {
   cancelPause(loanId: string) {
     return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/pause/cancel`);
   }
+  proposeRestructure(loanId: string, change: RestructureChange) {
+    return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/restructure`, change);
+  }
+  cancelRestructure(loanId: string) {
+    return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/restructure/cancel`);
+  }
   claimReward(loanId: string, rewardId: string) {
     return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/rewards/${encodeURIComponent(rewardId)}/claim`);
   }
@@ -117,6 +123,9 @@ export class HttpApi implements FamilyShieldApi {
   }
   respondToPause(loanId: string, approve: boolean) {
     return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/pause/responses`, { approve });
+  }
+  respondToRestructure(loanId: string, approve: boolean) {
+    return this.call<LoanCase>('POST', `/loans/${encodeURIComponent(loanId)}/restructure/responses`, { approve });
   }
   getCircle() {
     return this.call<Person[]>('GET', '/me/circle');

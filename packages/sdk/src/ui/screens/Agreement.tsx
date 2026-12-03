@@ -72,7 +72,7 @@ export function Agreement({ loan }: { loan: LoanCase }) {
         </>
       ) : (
         <>
-          <Notice kind="info">By signing you agree to repay each lender on the schedule above. You can ask for a one-month pause once.</Notice>
+          <Notice kind="info">By signing you agree to repay each lender on the schedule above. You can ask for a one-month pause once, or propose a new plan; every lender must agree.</Notice>
           <Button onClick={() => run(() => api.signAsBorrower(loan.id))}>
             {agreements.length > 1 ? `Sign ${agreements.length} agreements` : 'Sign agreement'}
           </Button>

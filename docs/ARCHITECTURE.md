@@ -86,6 +86,7 @@ about a fee or a due date.
  createLoanCase ─► collecting ──signAsBorrower──► signing ──signAsLender (all)──► active ──recordPayment (last)──► repaid
                     │                                                              │  ▲
                     └─cancelRequest─► cancelled                     requestPause ──┘  └── respondToPause (all approve → shift 1 month)
+                                                              proposeRestructure ──┘  └── respondToRestructure (all approve → rebuild the rest)
 ```
 
 Rules worth knowing:
@@ -99,6 +100,10 @@ Rules worth knowing:
 - Points: +100 per lender at funding, +80 per on-time payment, +200 at repayment.
 - Rewards: `available` only when **status is `repaid` and points ≥ threshold**.
 - One pause per loan. Every lender must approve; any decline ends the request.
+- Restructuring (D1, `restructure.ts`): the borrower proposes a new number of
+  remaining payments, or a monthly amount. Every lender must approve; then the
+  unpaid installments are rebuilt so each lender and the fee get exactly what
+  they're still owed. Options and limits are settings (`restructure_…`).
 
 ## Where money moves (and where it doesn’t)
 
@@ -127,7 +132,7 @@ The service, not the UI, enforces what each customer can see. For a lender,
 - `offers`: only their own
 - `agreements`: only their own
 - `schedule[].parts` and `amount`: only their own share
-- `pause.approvals`: only their own answer
+- `pause.approvals` and `restructure.approvals`: only their own answer (and no `restructure.monthly`)
 
 The borrower sees every offer on their own request. Nobody sees another
 member’s decline.

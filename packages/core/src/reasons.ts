@@ -16,8 +16,13 @@ export const DEFAULT_REASONS: readonly ReasonOption[] = [
   { id: 'car', label: 'Car repair', template: 'My car broke down and I need it to get to work. The shop can fix it this week if I pay upfront.' },
   { id: 'medical', label: 'Medical bill', template: 'An urgent-care visit left a bill my insurance didn’t fully cover, and it’s due this month.' },
   { id: 'job', label: 'Job loss', template: 'I was laid off and need help covering rent and essentials while I look for a new job.' },
-  { id: 'other', label: 'Something else', template: 'An unexpected expense came up and I need a short bridge until my next paychecks.' },
 ];
+
+/**
+ * Labels for reasons that are no longer offered, so loans saved with them still read
+ * well. "Something else" was removed in favour of writing your own reason.
+ */
+const RETIRED_REASON_LABELS: Partial<Record<Reason, string>> = { other: 'Something else' };
 
 /** The longest reason a borrower can write in their own words. */
 export const CUSTOM_REASON_MAX = 40;
@@ -39,6 +44,9 @@ export function reasonLabelOf(
 ): string {
   if (loan.reason === 'custom') return options.hideOwnWords ? 'Own reason' : loan.reasonLabel?.trim() || 'Own reason';
   return (
-    reasons.find((r) => r.id === loan.reason)?.label ?? DEFAULT_REASONS.find((r) => r.id === loan.reason)?.label ?? loan.reason
+    reasons.find((r) => r.id === loan.reason)?.label ??
+    DEFAULT_REASONS.find((r) => r.id === loan.reason)?.label ??
+    RETIRED_REASON_LABELS[loan.reason] ??
+    loan.reason
   );
 }

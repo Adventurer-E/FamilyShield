@@ -16,7 +16,7 @@ import type { Agreement, LoanCase, Offer, PersonId } from './types';
  */
 
 /** What a lender needs to do on a loan, if anything. */
-export type LenderAction = 'reply' | 'sign' | 'pause';
+export type LenderAction = 'reply' | 'sign' | 'pause' | 'restructure';
 
 export function lenderAction(loan: LoanCase, lenderId: PersonId): LenderAction | null {
   if (loan.status === 'collecting') {
@@ -26,6 +26,8 @@ export function lenderAction(loan: LoanCase, lenderId: PersonId): LenderAction |
   if (!agreement) return null;
   if (loan.status === 'signing') return agreement.lenderSignedAt ? null : 'sign';
   if (loan.status === 'active' && loan.pause?.status === 'pending' && loan.pause.approvals[lenderId] === null) return 'pause';
+  // D1: the borrower proposed a new plan for what's left.
+  if (loan.status === 'active' && loan.restructure?.status === 'pending' && loan.restructure.approvals[lenderId] === null) return 'restructure';
   return null;
 }
 
@@ -61,7 +63,7 @@ export interface LenderAgreementItem {
   loan: LoanCase;
   agreement: Agreement;
   state: LenderAgreementState;
-  /** 'sign' or 'pause' when the agreement needs my answer. */
+  /** 'sign', 'pause' or 'restructure' when the agreement needs my answer. */
   action: LenderAction | null;
   /** What I offered. More than `lent` when the borrower took only part of it (B5). */
   offered: Cents;

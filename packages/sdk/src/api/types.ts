@@ -1,4 +1,4 @@
-import type { AppConfig, Cents, CreateRequestInput, Eligibility, LenderResponse, LoanCase, Person, Profile } from '@familyshield/core';
+import type { AppConfig, Cents, CreateRequestInput, Eligibility, LenderResponse, LoanCase, Person, Profile, RestructureChange } from '@familyshield/core';
 
 export type { AppConfig, CreateRequestInput, Eligibility, Profile };
 
@@ -38,12 +38,16 @@ export interface FamilyShieldApi {
   makePayment(loanId: string): Promise<LoanCase>;
   requestPause(loanId: string): Promise<LoanCase>;
   cancelPause(loanId: string): Promise<LoanCase>;
+  /** Propose a new plan for what's left (D1): a number of remaining payments, or a monthly payment in cents. */
+  proposeRestructure(loanId: string, change: RestructureChange): Promise<LoanCase>;
+  cancelRestructure(loanId: string): Promise<LoanCase>;
   claimReward(loanId: string, rewardId: string): Promise<LoanCase>;
 
   // Lender
   respond(loanId: string, response: LenderResponse): Promise<LoanCase>;
   signAsLender(loanId: string): Promise<LoanCase>;
   respondToPause(loanId: string, approve: boolean): Promise<LoanCase>;
+  respondToRestructure(loanId: string, approve: boolean): Promise<LoanCase>;
 
   // Trusted circle: each call returns the caller's circle as it now stands
   getCircle(): Promise<Person[]>;
