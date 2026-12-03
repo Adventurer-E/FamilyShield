@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, isOpen, lenderSummary, nextInstallment, repaymentSummary } from '@familyshield/core';
+import { formatDate, formatMoney, isOpen, lenderSummary, nextInstallment, repaymentSummary, takenFrom } from '@familyshield/core';
 import type { Agreement, LoanCase, Offer } from '@familyshield/core';
 import { lenderNeedsAction, useFs } from '../context';
 import type { Role, Route } from '../context';
@@ -146,7 +146,11 @@ function offerStatus(o: Offer): { text: string; pill: '' | 'brand' | 'solid' } {
 
 /** The second line of an offer row. */
 function offerDetail(o: Offer): string {
-  if (o.status === 'offered') return formatMoney(o.amount);
+  if (o.status === 'offered') {
+    // B5: the borrower may take only part of an offer.
+    const taken = takenFrom(o);
+    return taken > 0 && taken < o.amount ? `Taking ${formatMoney(taken)} of ${formatMoney(o.amount)}` : formatMoney(o.amount);
+  }
   if (o.status === 'pending') return 'No reply yet';
   if (o.status === 'declined') return 'Not this time';
   return 'Offer withdrawn';
