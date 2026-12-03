@@ -1,0 +1,27 @@
+# Render Blueprint for the live showcase server.
+# Creates one always-on web service running packages/server, with a persistent
+# disk that holds the activity data (the "database"). Setup tables are still
+# read from data/ in the repo; everything people do is written to the disk.
+#
+# Deploy: Render dashboard → New → Blueprint → FamilyShield → branch "showcase" → Apply.
+
+services:
+  - type: web
+    name: familyshield
+    runtime: node
+    plan: starter # always on; the free plan sleeps and can't have a disk
+    region: virginia
+    branch: showcase
+    buildCommand: npm install --include=dev --no-audit --no-fund
+    startCommand: npm run start -w @familyshield/server
+    healthCheckPath: /v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: WORK_DIR # activity data lives on the persistent disk
+        value: /var/data/activity
+    disk:
+      name: familyshield-data
+      mountPath: /var/data
+      sizeGB: 1
