@@ -3,6 +3,7 @@ import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FamilyShieldService } from '@familyshield/service';
 import { createApp } from './app';
+import { createStatic } from './static';
 import { LayeredCsvStorage } from './storage';
 
 /**
@@ -12,6 +13,8 @@ import { LayeredCsvStorage } from './storage';
  *   DATA_DIR      shared, committed CSVs (default <repo>/data)
  *   WORK_DIR      your git-ignored working copy (default <DATA_DIR>/local)
  *   ALLOW_ORIGIN  CORS origin, default *
+ *   STATIC_DIR    optional built bank app (apps/demo-bank/dist) to serve at
+ *                 /app, /bank and /demo next to the API (the live showcase)
  *   OVERLAY_DIR   optional folder whose CSVs replace the same files in DATA_DIR
  *                 (the live showcase uses data/showcase)
  */
@@ -20,7 +23,11 @@ const dataDir = resolve(process.env.DATA_DIR ?? fileURLToPath(new URL('../../../
 const workDir = resolve(process.env.WORK_DIR ?? resolve(dataDir, 'local'));
 const show = (p: string) => relative(process.cwd(), p) || '.';
 
-const overlayDir = process.env.OVERLAY_DIR ? resolve(process.env.OVERLAY_DIR) : undefined;
+// OVERLAY_DIR and STATIC_DIR may be relative to the repo root (npm runs this from packages/server).
+const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+const fromRoot = (p: string | undefined) => (p ? resolve(repoRoot, p) : undefined);
+const overlayDir = fromRoot(process.env.OVERLAY_DIR);
+const staticDir = fromRoot(process.env.STATIC_DIR);
 const storage = new LayeredCsvStorage(dataDir, workDir, overlayDir);
 const service = new FamilyShieldService(storage);
 
@@ -52,6 +59,13 @@ setInterval(() => {
   }
 }, 500);
 
-createServer(createApp(service, { allowOrigin: process.env.ALLOW_ORIGIN })).listen(port, () => {
+const api = createApp(service, { allowOrigin: process.env.ALLOW_ORIGIN });
+const staticFiles = staticDir ? createStatic(staticDir) : undefined;
+if (staticDir) console.log(`  pages (/app, /bank, /demo):  ${show(staticDir)}`);
+
+createServer((req, res) => {
+  if (staticFiles?.(req, res)) return;
+  return api(req, res);
+}).listen(port, () => {
   console.log(`Listening on http://localhost:${port}/v1`);
 });

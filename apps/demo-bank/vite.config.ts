@@ -18,6 +18,9 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         embed: resolve(__dirname, 'embed.html'),
+        // Live showcase: the phone app and the bank's dashboard (served by packages/server).
+        app: resolve(__dirname, 'app.html'),
+        bank: resolve(__dirname, 'bank.html'),
       },
     },
   },

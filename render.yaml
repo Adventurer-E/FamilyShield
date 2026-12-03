@@ -3,6 +3,7 @@
 # disk that holds the activity data (the "database"). Setup tables are still
 # read from data/ in the repo; everything people do is written to the disk.
 #
+# Pages: / and /app → phone app (QR code target), /bank → bank dashboard, /v1 → API.
 # Deploy: Render dashboard → New → Blueprint → FamilyShield → branch "showcase" → Apply.
 
 services:
@@ -12,15 +13,20 @@ services:
     plan: starter # always on; the free plan sleeps and can't have a disk
     region: virginia
     branch: showcase
-    buildCommand: npm install --include=dev --no-audit --no-fund
+    # Install, then build the bank app's pages (phone app, bank dashboard) against this server's /v1.
+    buildCommand: npm install --include=dev --no-audit --no-fund && VITE_API_URL=/v1 npm run build -w @familyshield/demo-bank
     startCommand: npm run start -w @familyshield/server
     healthCheckPath: /v1/health
     autoDeploy: true
     envVars:
       - key: NODE_VERSION
         value: "20"
-      - key: WORK_DIR # activity data lives on the persistent disk
-        value: /var/data/activity
+      - key: WORK_DIR # showcase activity on the persistent disk (/var/data/activity holds the earlier demo data)
+        value: /var/data/showcase
+      - key: OVERLAY_DIR # showcase settings: sign-up, $50,000, registered-only circles; no demo people
+        value: data/showcase
+      - key: STATIC_DIR # /app (phones), /bank (bank dashboard), /demo (desktop mockup)
+        value: apps/demo-bank/dist
     disk:
       name: familyshield-data
       mountPath: /var/data

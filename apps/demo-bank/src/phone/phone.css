@@ -1,0 +1,52 @@
+/* The phone app (app.html): BlueRiver full screen on a real phone. */
+html, body { height: 100%; background: var(--ground); overscroll-behavior: none; }
+#root { height: 100%; }
+.phone-app {
+  position: relative; overflow: hidden; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto;
+  background: var(--ground);
+  padding-top: env(safe-area-inset-top);
+}
+@media (min-width: 520px) {
+  body { background: var(--page); }
+  .phone-app { box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(19, 33, 58, 0.15); }
+}
+.phone-app .tabs { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+
+.phone-offline {
+  position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%); z-index: 8;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 6px 14px;
+}
+
+/* ---------- sign up / log in ---------- */
+.signin { height: 100%; overflow-y: auto; padding: 32px 20px 24px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; }
+.signin-hero h1 { font-size: 28px; line-height: 1.2; color: var(--ink); margin: 28px 0 8px; letter-spacing: -0.01em; }
+.signin-hero p { margin: 0; color: var(--muted); line-height: 1.5; }
+.signin-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e6eaf1; border-radius: 999px; padding: 4px; }
+.signin-tabs button { border: none; background: none; border-radius: 999px; padding: 10px; font-weight: 700; color: var(--muted); min-height: 44px; }
+.signin-tabs button[aria-selected='true'] { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(19, 33, 58, 0.12); }
+.signin-form { display: flex; flex-direction: column; gap: 14px; }
+.signin-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 14px; color: var(--ink); }
+.signin-form input {
+  font: inherit; font-size: 17px; /* 16px+ stops iOS zooming in */ padding: 14px; border-radius: 14px;
+  border: 1px solid #c9d1de; background: #fff; color: var(--ink); min-height: 52px; box-sizing: border-box;
+}
+.signin-form input:focus { outline: 3px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
+.signin-error { margin: 0; background: #fdecec; color: #9b1c1c; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.signin-submit {
+  border: none; background: var(--navy); color: #fff; font-weight: 800; font-size: 17px; border-radius: 14px; min-height: 54px; margin-top: 4px;
+}
+.signin-submit:disabled { opacity: 0.6; }
+.signin-fine { margin: auto 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ---------- "More": your account and log out ---------- */
+.more-backdrop { position: absolute; inset: 0; z-index: 20; background: rgba(13, 21, 38, 0.45); display: flex; align-items: flex-end; }
+.more {
+  width: 100%; background: #fff; border-radius: 24px 24px 0 0; padding: 12px 20px max(24px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 6px; animation: rise 0.2s ease-out; box-sizing: border-box;
+}
+.more-grip { width: 40px; height: 5px; border-radius: 3px; background: #d5dbe5; margin: 0 auto 12px; }
+.more-name { font-size: 22px; font-weight: 800; color: var(--ink); }
+.more-label { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 8px; }
+.more-phone { font-size: 20px; font-weight: 700; color: var(--navy); letter-spacing: 0.01em; }
+.more-logout { margin-top: 18px; border: none; background: #fdecec; color: #9b1c1c; font-weight: 800; border-radius: 14px; min-height: 52px; }
+.more-close { border: none; background: none; color: var(--muted); font-weight: 700; min-height: 48px; }

@@ -34,6 +34,8 @@ export function BankHome(props: {
   account: AccountSummary | null;
   entry: { text: string; badge?: string };
   onOpenFamilyShield: () => void;
+  /** Optional: what the "More" tab does (the phone app opens its account menu). */
+  onMore?: () => void;
 }) {
   const transactions = [
     ...(props.account?.transactions ?? []).map((t) => ({ id: t.id, name: t.memo, meta: `FamilyShield · ${formatDate(t.at.slice(0, 10), false)}`, amount: t.amount })),
@@ -128,7 +130,13 @@ export function BankHome(props: {
           ['Cards', 'M2 6h20v13H2zM6 15h4'],
           ['More', 'M5 12h.01M12 12h.01M19 12h.01'],
         ].map(([label, d], i) => (
-          <button key={label} type="button" className={i === 0 ? 'active' : ''} aria-current={i === 0 ? 'page' : undefined}>
+          <button
+            key={label}
+            type="button"
+            className={i === 0 ? 'active' : ''}
+            aria-current={i === 0 ? 'page' : undefined}
+            onClick={label === 'More' ? props.onMore : undefined}
+          >
             <Icon d={d!} />
             {label}
           </button>
