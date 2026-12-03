@@ -96,6 +96,11 @@ describe('showcase circles', () => {
     ]);
   });
 
+  it('tells the app to add people by phone number only', () => {
+    expect(showcase().svc.config().circleByPhone).toBe(true);
+    expect(new FamilyShieldService(memoryStorage(load(DATA_DIR))).config().circleByPhone).toBeUndefined();
+  });
+
   it('still creates an account for an unknown contact in the normal mockup', () => {
     const svc = new FamilyShieldService(memoryStorage(load(DATA_DIR)));
     const circle = svc.addCircleMemberByContact('alex', '(212) 555-0100', { name: 'Kim Lee' });

@@ -329,7 +329,7 @@ export class FamilyShieldService {
 
   config(): AppConfig {
     const db = this.open();
-    return { rules: db.rules, reasons: db.reasons, rewards: db.rewards };
+    return { rules: db.rules, reasons: db.reasons, rewards: db.rewards, ...(db.showcase.circleRegisteredOnly ? { circleByPhone: true } : {}) };
   }
 
   profile(userId: string): Profile {

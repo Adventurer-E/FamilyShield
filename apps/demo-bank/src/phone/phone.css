@@ -50,3 +50,25 @@ html, body { height: 100%; background: var(--ground); overscroll-behavior: none;
 .more-phone { font-size: 20px; font-weight: 700; color: var(--navy); letter-spacing: 0.01em; }
 .more-logout { margin-top: 18px; border: none; background: #fdecec; color: #9b1c1c; font-weight: 800; border-radius: 14px; min-height: 52px; }
 .more-close { border: none; background: none; color: var(--muted); font-weight: 700; min-height: 48px; }
+
+/* ---------- feel like an app, not a web page ---------- */
+.phone-app, .install { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.phone-app input, .phone-app textarea { -webkit-user-select: text; user-select: text; }
+html, body { overflow: hidden; position: fixed; inset: 0; }
+
+/* ---------- get the app ---------- */
+.install {
+  height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto; box-sizing: border-box; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 48px) 24px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--ground);
+}
+.install-icon { border-radius: 22px; box-shadow: 0 10px 30px rgba(22, 58, 112, 0.3); }
+.install h1 { margin: 20px 0 4px; font-size: 28px; color: var(--ink); letter-spacing: -0.01em; }
+.install-sub { margin: 0 0 28px; color: var(--muted); font-weight: 700; }
+.install-card { width: 100%; }
+.install-button { width: 100%; border: none; background: var(--navy); color: #fff; font-weight: 800; font-size: 18px; border-radius: 14px; min-height: 56px; }
+.install-done { margin: 0; background: #e3f2ef; color: var(--fs); border-radius: 14px; padding: 16px; font-weight: 700; line-height: 1.4; }
+.install-steps { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.install-steps li { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 16px; padding: 14px 16px; font-size: 16px; color: var(--ink); line-height: 1.35; }
+.install-step-icon { width: 40px; height: 40px; border-radius: 12px; background: #eef2f8; color: #1a73e8; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.install-skip { margin-top: auto; padding-top: 24px; border: none; background: none; color: var(--muted); font-weight: 700; min-height: 48px; }

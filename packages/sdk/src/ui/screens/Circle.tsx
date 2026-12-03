@@ -35,6 +35,9 @@ export function Circle() {
     if (await run(() => api.removeCircleMember(id))) setRemoving(null);
   };
 
+  // Live showcase: people join by the phone number they signed up with, so there's no email or new-person name.
+  const byPhone = data?.config.circleByPhone === true;
+
   const add = async () => {
     const nickname = newNickname.trim();
     const name = newName.trim();
@@ -89,20 +92,22 @@ export function Circle() {
       <h2 className="fs-section-title">Add someone</h2>
       <section className="fs-card">
         <div className="fs-field">
-          <label htmlFor="fs-circle-contact">Their email or phone</label>
+          <label htmlFor="fs-circle-contact">{byPhone ? 'Their phone number' : 'Their email or phone'}</label>
           <input
             id="fs-circle-contact"
             className="fs-input"
             value={newContact}
             onChange={(e) => setNewContact(e.target.value)}
-            placeholder="grace.chen@example.com or (607) 555-0102"
+            placeholder={byPhone ? '(607) 555-0102' : 'grace.chen@example.com or (607) 555-0102'}
+            {...(byPhone ? { type: 'tel', inputMode: 'tel' as const } : {})}
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
           />
-          <span className="fs-tiny fs-muted">The one they use with their bank.</span>
+          {byPhone ? null : <span className="fs-tiny fs-muted">The one they use with their bank.</span>}
         </div>
+        {byPhone ? null : (
         <div className="fs-field">
           <label htmlFor="fs-circle-name">
             Their name <span className="fs-small fs-muted" style={{ fontWeight: 600 }}>· if they’re new to FamilyShield</span>
@@ -115,6 +120,7 @@ export function Circle() {
             placeholder="e.g. Sam Rivera"
           />
         </div>
+        )}
         <div className="fs-field">
           <label htmlFor="fs-circle-nickname">
             What you call them <span className="fs-small fs-muted" style={{ fontWeight: 600 }}>· optional</span>

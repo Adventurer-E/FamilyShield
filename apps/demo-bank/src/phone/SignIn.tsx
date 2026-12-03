@@ -40,7 +40,6 @@ export function SignIn(props: { onSignedIn: (s: SignedIn) => void }) {
           BlueRiver Bank
         </div>
         <h1>{tab === 'signup' ? 'Open your account' : 'Welcome back'}</h1>
-        <p>{tab === 'signup' ? 'It takes ten seconds. Your family can then find you by your phone number.' : 'Log in with the phone number you signed up with.'}</p>
       </div>
 
       <div className="signin-tabs" role="tablist">
@@ -88,8 +87,6 @@ export function SignIn(props: { onSignedIn: (s: SignedIn) => void }) {
           {busy ? 'One moment…' : tab === 'signup' ? 'Open my account' : 'Log in'}
         </button>
       </form>
-
-      <p className="signin-fine">A demo bank for the FamilyShield showcase. Balances are pretend money.</p>
     </div>
   );
 }

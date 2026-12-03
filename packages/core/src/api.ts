@@ -30,6 +30,11 @@ export interface AppConfig {
   rules: Rules;
   reasons: ReasonOption[];
   rewards: Reward[];
+  /**
+   * People are added to a circle only by the phone number they signed up with
+   * (the live showcase). Unset: by email or phone, with an account made for new contacts.
+   */
+  circleByPhone?: boolean;
 }
 
 /** Mockup only: the bank side, so the host app can show balances. */
