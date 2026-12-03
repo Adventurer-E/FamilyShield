@@ -17,6 +17,8 @@ export type Route =
   | { name: 'offers' }
   | { name: 'agreement' }
   | { name: 'repay' }
+  /** Propose a new plan for what's left on my active loan (D1). Opened from Repay. */
+  | { name: 'restructure' }
   | { name: 'reward'; rewardId: string }
   | { name: 'respond'; loanId: string }
   | { name: 'lender'; loanId: string }

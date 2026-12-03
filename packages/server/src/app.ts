@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { FamilyShieldError } from '@familyshield/core';
-import type { CreateRequestInput, LenderResponse } from '@familyshield/core';
+import type { CreateRequestInput, LenderResponse, RestructureChange } from '@familyshield/core';
 import { CsvDataError } from '@familyshield/service';
 import type { FamilyShieldService } from '@familyshield/service';
 
@@ -112,6 +112,15 @@ export function createApp(service: FamilyShieldService, options: { allowOrigin?:
   route('POST', '/v1/loans/:id/payments', (c) => service.makePayment(c.user(), c.params.id!));
   route('POST', '/v1/loans/:id/pause', (c) => service.requestPause(c.user(), c.params.id!));
   route('POST', '/v1/loans/:id/pause/cancel', (c) => service.cancelPause(c.user(), c.params.id!));
+  // D1: { kind: 'term', months } or { kind: 'monthly', monthly } (cents).
+  route('POST', '/v1/loans/:id/restructure', (c) => {
+    const kind = str(c.body.kind, 'kind');
+    if (kind !== 'term' && kind !== 'monthly') throw new FamilyShieldError('INVALID_INPUT', '"kind" must be "term" or "monthly".');
+    const change: RestructureChange =
+      kind === 'monthly' ? { kind: 'monthly', monthly: numb(c.body.monthly, 'monthly') } : { kind: 'term', months: numb(c.body.months, 'months') };
+    return service.proposeRestructure(c.user(), c.params.id!, change);
+  });
+  route('POST', '/v1/loans/:id/restructure/cancel', (c) => service.cancelRestructure(c.user(), c.params.id!));
   route('POST', '/v1/loans/:id/rewards/:rewardId/claim', (c) => service.claimReward(c.user(), c.params.id!, c.params.rewardId!));
 
   // ---- lender
@@ -124,6 +133,9 @@ export function createApp(service: FamilyShieldService, options: { allowOrigin?:
   });
   route('POST', '/v1/loans/:id/lender-signature', (c) => service.signAsLender(c.user(), c.params.id!));
   route('POST', '/v1/loans/:id/pause/responses', (c) => service.respondToPause(c.user(), c.params.id!, boolean(c.body.approve, 'approve')));
+  route('POST', '/v1/loans/:id/restructure/responses', (c) =>
+    service.respondToRestructure(c.user(), c.params.id!, boolean(c.body.approve, 'approve')),
+  );
 
   // ---- bank staff (in production: behind the bank's staff sign-in, never a customer token)
   route('GET', '/v1/bank/dashboard', () => service.bankDashboard());

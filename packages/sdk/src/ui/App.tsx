@@ -5,6 +5,7 @@ import { Request } from './screens/Request';
 import { Offers } from './screens/Offers';
 import { Agreement } from './screens/Agreement';
 import { Repay } from './screens/Repay';
+import { Restructure } from './screens/Restructure';
 import { Reward } from './screens/Reward';
 import { LenderLoan, Respond } from './screens/Lender';
 import { Circle } from './screens/Circle';
@@ -37,6 +38,9 @@ export function Screens() {
     case 'agreement':
     case 'repay':
       return loan ? <BorrowerStep requested={route.name} /> : <Home />;
+    case 'restructure':
+      // Only while the loan is active; otherwise show where the loan really is.
+      return loan?.status === 'active' ? <Restructure loan={loan} /> : loan ? <BorrowerStep requested="repay" /> : <Home />;
     case 'circle':
       return <Circle />;
     case 'reward':

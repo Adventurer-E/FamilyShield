@@ -16,7 +16,7 @@ real database.
 
 ## Types
 
-`LoanCase`, `Offer`, `Agreement`, `Installment` and `PauseRequest` are defined
+`LoanCase`, `Offer`, `Agreement`, `Installment`, `PauseRequest` and `RestructureRequest` are defined
 in `packages/core/src/types.ts`. `Profile` is defined in
 `packages/sdk/src/api/types.ts`.
 
@@ -32,7 +32,7 @@ in `packages/core/src/types.ts`. `Profile` is defined in
 | `FORBIDDEN` | 403 | The caller isn’t the borrower or a lender on this loan |
 | `NOT_FOUND` | 404 | No such loan, member or reward |
 | `INVALID_STATE` | 409 | The action doesn’t fit the loan’s current status |
-| `LIMIT_REACHED` | 409 | E.g. the pause was already used |
+| `LIMIT_REACHED` | 409 | E.g. the pause, or the allowed plan changes, were already used |
 | `NOT_ELIGIBLE` | 403 | The caller may not do this right now, e.g. offer to lend while their own loan is overdue (see `GET /me/eligibility`) |
 
 `message` is written for end users; the SDK shows it as is.
@@ -86,6 +86,8 @@ Rules:
 | `POST /loans/:id/payments` | — | `recordPayment`: collects the next installment via the bank |
 | `POST /loans/:id/pause` | — | `requestPause` |
 | `POST /loans/:id/pause/cancel` | — | `cancelPause` |
+| `POST /loans/:id/restructure` | `{ kind: 'term', months }` or `{ kind: 'monthly', monthly }` (cents) | `proposeRestructure`: a new plan for what's left. See “Restructuring an active loan” below |
+| `POST /loans/:id/restructure/cancel` | — | `cancelRestructure` |
 | `POST /loans/:id/rewards/:rewardId/claim` | — | `claimReward`: the service gets a code from the partner |
 
 #### Taking part of an offer
@@ -101,6 +103,40 @@ all use it, so the lender signs for the amount taken. No money moves before
 everyone signs, so nothing needs to be returned. The lender sees what was
 taken on their own offer (`taken`) and, after the borrower signs, on their
 agreement (`principal` is less than their offer's `amount`).
+
+#### Restructuring an active loan
+
+`packages/core/src/restructure.ts` (D1). Beyond the one-month pause, the
+borrower can propose a new plan for what is still owed: a number of remaining
+payments (`kind: 'term'`), or the most they can pay each month (`kind:
+'monthly'`, turned into the fewest payments that keep every payment at or
+under it). Every lender must approve (`POST /loans/:id/restructure/responses`);
+any decline ends the proposal and the schedule stays as it was. On the last
+approval, `restructuredSchedule` rebuilds the unpaid installments: paid ones
+stay, and what each lender and the fee are still owed is spread evenly over the
+new payments, with leftover cents on the earliest ones, so everyone is repaid
+exactly to the cent. The plan starts on the next due date, or a month after
+approval if that date has passed. `loan.months` becomes the new total number of
+installments; nothing is added to what the borrower owes.
+
+`loan.restructure` holds the latest proposal (`status`, `kind`, `months`,
+`monthly`, `fromMonths`, `requestedAt`, `decidedAt`, `approvals`), and
+`loan.restructuresUsed` counts approved ones. A pause and a new plan can't be
+pending at the same time. A payment while a plan is pending keeps it; the plan
+is built from what's left when it's approved.
+
+| Limit | Setting (`settings.csv`) | Default |
+| --- | --- | --- |
+| Which kinds are offered | `restructure_options` (`term`, `monthly`; blank = off) | `term\|monthly` |
+| Approved changes per loan | `max_restructures` (0 = off) | `1` |
+| Payments a plan may add | `restructure_max_extra_months` | `6` |
+| Smallest monthly payment | `restructure_min_payment` | `$25` |
+
+Anything outside these fails with `INVALID_INPUT` (or `LIMIT_REACHED` when the
+allowed changes are used up). For screens: `restructureBlocker` says why the
+borrower can't propose now, `restructureLimits` gives the allowed range, and
+`previewRestructure` shows the new plan. They also work on a lender's redacted
+loan, where every amount is the lender's own share.
 
 #### Who may start a request
 
@@ -136,6 +172,7 @@ Paying clears it: each payment goes to the oldest unpaid installment.
 | `POST /loans/:id/responses` | `{ kind: 'offer', amount, note? }` or `{ kind: 'decline', note? }` | `respondToRequest` |
 | `POST /loans/:id/lender-signature` | — | `signAsLender`; the last signature triggers funding |
 | `POST /loans/:id/pause/responses` | `{ approve: boolean }` | `respondToPause` |
+| `POST /loans/:id/restructure/responses` | `{ approve: boolean }` | `respondToRestructure`; the last approval rebuilds the schedule |
 
 #### The lender home
 
@@ -154,7 +191,8 @@ on redacted loans, so every amount is the lender's own share:
 - `totals`: lent and received across agreements where the money has moved.
 
 `lenderAction(loan, lenderId)` says what a lender must do on a loan:
-`'reply'`, `'sign'`, `'pause'` (approve or decline a pause) or `null`. The
+`'reply'`, `'sign'`, `'pause'` (approve or decline a pause), `'restructure'`
+(approve or decline a new plan) or `null`. The
 "needs your answer" pills and the dot on the borrower / lender switch both use it.
 
 ### Bank staff
@@ -207,9 +245,10 @@ cat data/loans.csv
 - **Money movement:** on funding and on each payment, instruct the bank’s
   ledger (see ARCHITECTURE.md) and record the bank’s confirmation before
   marking the step done.
-- **Redaction:** never return another member’s offer, agreement, payout or pause answer to a lender.
+- **Redaction:** never return another member’s offer, agreement, payout, pause answer or new-plan answer to a lender.
+  A lender also doesn't see a new plan's `monthly` target, since it is the borrower's whole payment.
 - **Audit log:** append-only record of every state change, with actor and timestamp.
 - **Notifications:** notify circle members on new requests, lenders on
-  signatures and pauses, and borrowers before each due date.
+  signatures, pauses and new plans, and borrowers before each due date.
 - **Change feed:** `HttpApi` polls every 5 seconds by default. A push channel
   (SSE or WebSocket) can replace polling later without changing the UI.

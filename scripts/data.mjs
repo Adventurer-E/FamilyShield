@@ -25,6 +25,8 @@ const ACTIVITY = [
   'points_log.csv',
   'pauses.csv',
   'pause_answers.csv',
+  'restructures.csv',
+  'restructure_answers.csv',
   'claimed_rewards.csv',
   'transactions.csv',
   'mockup_clock.csv',

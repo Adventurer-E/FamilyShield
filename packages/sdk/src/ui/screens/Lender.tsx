@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatDate, formatMoney, lenderSummary, overdueOf, reasonLabelOf, takenFrom } from '@familyshield/core';
+import { formatDate, formatMoney, lenderSummary, overdueOf, previewRestructure, reasonLabelOf, remainingOf, takenFrom } from '@familyshield/core';
 import type { LoanCase } from '@familyshield/core';
 import { useFs } from '../context';
 import { Avatar, Button, DollarInput, Notice, Progress, Screen } from '../kit';
@@ -128,7 +128,7 @@ export function Respond({ loan }: { loan: LoanCase }) {
   );
 }
 
-/** A lender's view of a loan they're part of: sign, approve pauses, follow repayment. */
+/** A lender's view of a loan they're part of: sign, approve pauses and new plans, follow repayment. */
 export function LenderLoan({ loan }: { loan: LoanCase }) {
   const { api, run, data, nameOf } = useFs();
   const me = data.profile.me.id;
@@ -140,6 +140,10 @@ export function LenderLoan({ loan }: { loan: LoanCase }) {
   const nextMine = loan.schedule.find((i) => !i.paidAt);
   // A payment to me that hasn't arrived (C2). The amounts here are my share only.
   const late = overdueOf(loan, data.eligibility.today, data.config.rules);
+  // D1: a new plan from the borrower. The loan arrives redacted, so the preview is my share only.
+  const plan = loan.status === 'active' && loan.restructure?.status === 'pending' ? loan.restructure : null;
+  const planPreview = plan ? previewRestructure(loan, plan.months, data.eligibility.today, plan.kind) : null;
+  const myAnswer = plan ? plan.approvals[me] : undefined;
 
   return (
     <Screen title={`Your loan to ${who}`}>
@@ -195,6 +199,31 @@ export function LenderLoan({ loan }: { loan: LoanCase }) {
               <Button onClick={() => run(() => api.respondToPause(loan.id, true))}>Approve pause</Button>
               <Button variant="secondary" onClick={() => run(() => api.respondToPause(loan.id, false))}>Not this time</Button>
             </section>
+          ) : null}
+
+          {plan && planPreview && myAnswer === null ? (
+            <section className="fs-card outline" aria-labelledby="fs-plan-ask">
+              <h2 id="fs-plan-ask" className="fs-h3">
+                {who} asked to change the plan
+              </h2>
+              <p className="fs-small" style={{ margin: 0, color: '#3B4659' }}>
+                {plan.months > plan.fromMonths ? 'More time' : 'Fewer payments'}: {plan.months} payment{plan.months === 1 ? '' : 's'} left instead of{' '}
+                {plan.fromMonths}.
+              </p>
+              <div className="fs-quote fs-small">
+                You’d get {formatMoney(planPreview.monthly)} a month (now {formatMoney(planPreview.fromMonthly)}), from {formatDate(planPreview.firstDueDate)} to{' '}
+                {formatDate(planPreview.lastDueDate)}. You still get back every dollar: {formatMoney(remainingOf(loan).total)} to go, no less.
+              </div>
+              <p className="fs-tiny fs-muted" style={{ margin: 0 }}>
+                The plan changes only if everyone who lent approves. Your answer is private.
+              </p>
+              <Button onClick={() => run(() => api.respondToRestructure(loan.id, true))}>Approve new plan</Button>
+              <Button variant="secondary" onClick={() => run(() => api.respondToRestructure(loan.id, false))}>
+                Not this time
+              </Button>
+            </section>
+          ) : plan && myAnswer === true ? (
+            <Notice kind="info">You approved {who}’s new plan. It starts once everyone who lent approves.</Notice>
           ) : null}
 
           <section className="fs-card">
