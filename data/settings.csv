@@ -14,7 +14,6 @@ restructure_options,term|monthly,How a borrower can change the plan of an active
 max_restructures,1,How many times a loan's plan can be changed (counting approved changes only); 0 turns restructuring off
 restructure_max_extra_months,6,How many payments a new plan can add to those left
 restructure_min_payment,25,Smallest monthly payment a new plan can have in dollars
-pilot_signup_url,https://docs.google.com/forms/d/e/1FAIpQLSfzW4-aZcrknlBLv9DNjGuOECPuKtrcJfqBywICoikZL8hyFA/viewform,Link behind the Join the pilot button on both FamilyShield homes; blank hides the button
 points_per_helper,100,Family points for each relative who funds the loan
 points_per_on_time_payment,80,Family points for each payment made on or before its due date
 points_on_full_repayment,200,Bonus family points when the loan is fully repaid

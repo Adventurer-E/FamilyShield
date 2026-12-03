@@ -3,7 +3,7 @@ import type { LenderAgreementItem, LenderOfferItem, LoanCase } from '@familyshie
 import { useFs } from '../context';
 import { Avatar, Progress, Screen } from '../kit';
 import { ChevronIcon } from '../icons';
-import { PilotSignup, RoleSwitch, TrustedCircle } from './Home';
+import { RoleSwitch, TrustedCircle } from './Home';
 
 type Pill = { text: string; tone: '' | 'brand' | 'solid' | 'warn' };
 
@@ -185,7 +185,6 @@ export function LenderHome() {
       ) : null}
 
       <TrustedCircle />
-      <PilotSignup />
     </Screen>
   );
 }

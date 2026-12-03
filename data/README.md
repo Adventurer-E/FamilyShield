@@ -76,7 +76,6 @@ Extra columns are ignored.
 | `max_restructures` | Approved plan changes allowed per loan (declined ones don't count); `0` turns restructuring off | `1` |
 | `restructure_max_extra_months` | How many payments a new plan can add to those left | `6` |
 | `restructure_min_payment` | Smallest monthly payment a new plan can have, in whole dollars | `25` |
-| `pilot_signup_url` | Where the **Join the pilot** button on both FamilyShield homes goes, e.g. the waitlist Google Form, or a short link that counts clicks and forwards to it. Must start with `https://`; blank hides the button | the waitlist form |
 | `overdue_grace_days` | Days after a due date before an unpaid payment counts as **overdue**. Until they catch up, the borrower can't offer to lend | `3` |
 | `points_per_helper` | Points per relative who funds the loan | `100` |
 | `points_per_on_time_payment` | Points per on-time payment | `80` |

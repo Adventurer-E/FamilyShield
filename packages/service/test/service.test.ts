@@ -98,7 +98,7 @@ describe('reading data/', () => {
     expect(db.rules.defaultAmount).toBe(150_000);
     expect(db.rules.defaultTerm).toBe(10);
     expect(db.rules.offerAmounts).toEqual([25_000, 50_000, 100_000]);
-    expect(db.reasons.map((r) => r.id)).toEqual(['car', 'medical', 'job', 'other']);
+    expect(db.reasons.map((r) => r.id)).toEqual(['car', 'medical', 'job']);
     expect(db.reasons[1]!.template).toContain('didn’t fully cover, and');
     expect(db.exampleTransactions.map((t) => [t.name, t.amount])).toEqual([
       ['Corner Grocery', -8_624],
@@ -206,7 +206,7 @@ describe('the service over CSVs', () => {
 
   it('serves reasons and example transactions without counting them in the balance', () => {
     const { svc } = setup();
-    expect(svc.config().reasons).toHaveLength(4);
+    expect(svc.config().reasons).toHaveLength(3);
     const account = svc.account('alex');
     expect(account.balance).toBe(432_850);
     expect(account.exampleTransactions).toHaveLength(3);
@@ -272,16 +272,6 @@ describe('the service over CSVs', () => {
     svc.reset();
     expect(storage.files['loans.csv']!.trim().split('\n')).toHaveLength(1);
     expect(svc.people()).toHaveLength(4);
-  });
-});
-
-describe('pilot sign-up link', () => {
-  it('reads pilot_signup_url, hides the button when blank, and rejects non-links', () => {
-    const base = loadDataDir();
-    expect(readDatabase(base).rules.pilotSignupUrl).toMatch(/^https:\/\//);
-    const withValue = (v: string) => ({ ...base, 'settings.csv': base['settings.csv']!.replace(/^pilot_signup_url,[^,]*,/m, `pilot_signup_url,${v},`) });
-    expect(readDatabase(withValue('')).rules.pilotSignupUrl).toBeUndefined();
-    expect(() => readDatabase(withValue('forms.gle/abc'))).toThrow(/pilot_signup_url|https/);
   });
 });
 

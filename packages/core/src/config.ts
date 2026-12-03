@@ -37,11 +37,6 @@ export interface Rules {
   restructureMaxExtraMonths: number;
   /** The smallest monthly payment a new plan may have, in cents. */
   restructureMinPayment: Cents;
-  /**
-   * Link behind the "Join the pilot" button on both homes (e.g. the waitlist
-   * form, or a short link that counts clicks). Blank hides the button.
-   */
-  pilotSignupUrl?: string;
   /** Days after a due date before an unpaid installment counts as overdue (see overdue.ts). */
   overdueGraceDays: number;
   /** Family points. Points belong to the whole circle on a loan, not one person. */
