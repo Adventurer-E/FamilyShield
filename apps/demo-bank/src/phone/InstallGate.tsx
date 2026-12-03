@@ -116,7 +116,7 @@ export function InstallGate(props: { children: ReactNode }) {
               <PlusIcon />
             </span>
             <span>
-              Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>
+              Choose <strong>Install app</strong> or <strong>Add to Home Screen</strong> or <strong>Use default browser</strong>
             </span>
           </li>
           <li>
@@ -143,7 +143,7 @@ export function InstallGate(props: { children: ReactNode }) {
               <PlusIcon />
             </span>
             <span>
-              Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>
+              Choose <strong>Install app</strong> or <strong>Add to Home Screen</strong> or <strong>Use default browser</strong>
             </span>
           </li>
           <li>
