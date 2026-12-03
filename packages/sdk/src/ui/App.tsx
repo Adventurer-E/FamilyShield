@@ -43,8 +43,11 @@ export function Screens() {
       return loan?.status === 'active' ? <Restructure loan={loan} /> : loan ? <BorrowerStep requested="repay" /> : <Home />;
     case 'circle':
       return <Circle />;
-    case 'reward':
-      return loan ? <Reward loan={loan} rewardId={route.rewardId} /> : <Home />;
+    case 'reward': {
+      // A lender opens it from a loan they helped with; the borrower from their own loan.
+      const rewardLoan = route.loanId ? data.incoming.find((l) => l.id === route.loanId) : loan;
+      return rewardLoan ? <Reward loan={rewardLoan} rewardId={route.rewardId} /> : <Home />;
+    }
     case 'respond':
     case 'lender': {
       const incoming = data.incoming.find((l) => l.id === route.loanId);

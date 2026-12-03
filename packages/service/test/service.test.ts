@@ -693,3 +693,21 @@ describe('restructuring an active loan (D1)', () => {
     expect(svc.myLoan('alex')!).toMatchObject({ months: 9, restructure: { status: 'approved' } });
   });
 });
+
+describe('partner rewards for lenders', () => {
+  it('shows a lender the family code once the borrower claims an offer', () => {
+    const { svc } = setup();
+    const loan = svc.createRequest('alex', { reason: 'car', purpose: 'x', amount: 100_000, months: 3 });
+    svc.respond('mom', loan.id, { kind: 'offer', amount: 100_000 });
+    svc.setOfferAccepted('alex', loan.id, 'mom', true);
+    svc.signAsBorrower('alex', loan.id);
+    svc.signAsLender('mom', loan.id);
+    for (let k = 0; k < 3; k++) svc.makePayment('alex', loan.id);
+    const claimed = svc.claimReward('alex', loan.id, 'dinner');
+    const code = claimed.claimedRewards['dinner']!;
+    expect(code).toMatch(/^FS-/);
+    // Mom helped, so she sees the same code; only Alex can claim.
+    expect(svc.incoming('mom')[0]!.claimedRewards).toEqual({ dinner: code });
+    expect(() => svc.claimReward('mom', loan.id, 'trip')).toThrow();
+  });
+});

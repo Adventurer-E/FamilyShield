@@ -19,7 +19,8 @@ export type Route =
   | { name: 'repay' }
   /** Propose a new plan for what's left on my active loan (D1). Opened from Repay. */
   | { name: 'restructure' }
-  | { name: 'reward'; rewardId: string }
+  /** A partner offer. `loanId` opens it for a loan I lent on, so lenders see the family code too. */
+  | { name: 'reward'; rewardId: string; loanId?: string }
   | { name: 'respond'; loanId: string }
   | { name: 'lender'; loanId: string }
   /** Manage my trusted circle (B3). Opened from either home. */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatDate, formatMoney, lenderSummary, overdueOf, previewRestructure, reasonLabelOf, remainingOf, takenFrom } from '@familyshield/core';
+import { formatDate, formatMoney, lenderSummary, overdueOf, previewRestructure, reasonLabelOf, remainingOf, rewardStatus, takenFrom } from '@familyshield/core';
 import type { LoanCase } from '@familyshield/core';
 import { useFs } from '../context';
 import { Avatar, Button, DollarInput, Notice, Progress, Screen } from '../kit';
@@ -130,7 +130,7 @@ export function Respond({ loan }: { loan: LoanCase }) {
 
 /** A lender's view of a loan they're part of: sign, approve pauses and new plans, follow repayment. */
 export function LenderLoan({ loan }: { loan: LoanCase }) {
-  const { api, run, data, nameOf } = useFs();
+  const { api, run, go, data, nameOf } = useFs();
   const me = data.profile.me.id;
   const ls = lenderSummary(loan, me);
   const who = nameOf(loan.borrowerId);
@@ -229,8 +229,38 @@ export function LenderLoan({ loan }: { loan: LoanCase }) {
           <section className="fs-card">
             <div className="fs-h3">Family points</div>
             <div className="fs-small fs-muted">
-              Your circle has {loan.points.toLocaleString('en-US')} points on this loan. When {who} finishes repaying, the partner rewards are shared with you.
+              Your circle has {loan.points.toLocaleString('en-US')} points on this loan.{' '}
+              {loan.status === 'repaid'
+                ? `${who} fully repaid, so the partner rewards are shared with you. When ${who} claims one, the family code shows here.`
+                : `When ${who} finishes repaying, the partner rewards are shared with you.`}
             </div>
+            {loan.status === 'repaid'
+              ? data.config.rewards.map((r) => {
+                  const status = rewardStatus(loan, r);
+                  return (
+                    <div key={r.id} className="fs-row" style={{ paddingTop: 10, borderTop: '1px solid #EEF1F6' }}>
+                      <span className="fs-tile">{r.shortLabel}</span>
+                      <div className="fs-grow">
+                        <div className="fs-small" style={{ fontWeight: 800 }}>{r.name}</div>
+                        <div className="fs-tiny fs-muted">
+                          {r.category} · {r.partner}
+                        </div>
+                      </div>
+                      {status === 'claimed' ? (
+                        <Button small onClick={() => go({ name: 'reward', rewardId: r.id, loanId: loan.id })}>
+                          View code
+                        </Button>
+                      ) : status === 'available' ? (
+                        <Button small variant="secondary" onClick={() => go({ name: 'reward', rewardId: r.id, loanId: loan.id })}>
+                          View offer
+                        </Button>
+                      ) : (
+                        <span className="fs-pill">Not unlocked</span>
+                      )}
+                    </div>
+                  );
+                })
+              : null}
           </section>
         </>
       )}
